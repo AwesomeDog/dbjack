@@ -1,0 +1,25 @@
+# Data sources of compose.yaml. Run from the repository root:
+#   go run ./cmd/dbjack --config testdata/dbjack.yaml
+datasources:
+  - name: shop
+    uri: "mysql://root:dbjack@127.0.0.1:13306/shop"
+    color: green
+  - name: app
+    uri: "postgres://postgres:dbjack@127.0.0.1:15432/app?sslmode=disable"
+    color: blue
+  - name: local
+    uri: "file:testdata/app.db"
+  - name: events
+    uri: "mongodb://127.0.0.1:27018/shop"
+    color: purple
+  - name: cache
+    uri: "redis://127.0.0.1:16379/0"
+    color: red
+  - name: mssql
+    uri: "sqlserver://sa:Dbjack_123@127.0.0.1:11433?database=shop&TrustServerCertificate=true"
+    color: orange
+  - name: ora
+    uri: "oracle://app:dbjack@127.0.0.1:11521/FREEPDB1"
+    color: yellow
+  - name: search
+    uri: "http://elastic:dbjack@127.0.0.1:19200"

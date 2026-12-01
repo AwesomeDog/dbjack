@@ -1,0 +1,5 @@
+.git
+.idea
+.vscode
+web/node_modules
+web/dist

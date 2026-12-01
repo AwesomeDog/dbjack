@@ -1,0 +1,100 @@
+{"index":{"_index":"products","_id":"1"}}
+{"sku":"SKU-10001","title":"Mouse v1","price":11.27,"stock":13,"tags":["office"],"created_at":"2026-01-01T05:00:00.000Z","vendor":{"name":"Logi","country":"CH"}}
+{"index":{"_index":"products","_id":"2"}}
+{"sku":"SKU-10002","title":"Monitor v2","price":12.64,"stock":26,"tags":["office"],"created_at":"2026-01-01T10:00:00.000Z","vendor":{"name":"Dell","country":"US"}}
+{"index":{"_index":"products","_id":"3"}}
+{"sku":"SKU-10003","title":"Laptop Stand v3","price":14.01,"stock":39,"tags":["office","gaming"],"created_at":"2026-01-01T15:00:00.000Z","vendor":{"name":"Acme","country":"CN"}}
+{"index":{"_index":"products","_id":"4"}}
+{"sku":"SKU-10004","title":"Headphones v4","price":15.38,"stock":52,"tags":["office"],"created_at":"2026-01-01T20:00:00.000Z","vendor":{"name":"Logi","country":"CH"}}
+{"index":{"_index":"products","_id":"5"}}
+{"sku":"SKU-10005","title":"Webcam v5","price":16.75,"stock":65,"tags":["office"],"created_at":"2026-01-02T01:00:00.000Z","vendor":{"name":"Dell","country":"US"}}
+{"index":{"_index":"products","_id":"6"}}
+{"sku":"SKU-10006","title":"Keyboard v6","price":18.12,"stock":78,"tags":["office","gaming"],"created_at":"2026-01-02T06:00:00.000Z","vendor":{"name":"Acme","country":"CN"}}
+{"index":{"_index":"products","_id":"7"}}
+{"sku":"SKU-10007","title":"Mouse v7","price":19.49,"stock":91,"tags":["office"],"created_at":"2026-01-02T11:00:00.000Z","vendor":{"name":"Logi","country":"CH"}}
+{"index":{"_index":"products","_id":"8"}}
+{"sku":"SKU-10008","title":"Monitor v8","price":20.86,"stock":104,"tags":["office"],"created_at":"2026-01-02T16:00:00.000Z","vendor":{"name":"Dell","country":"US"}}
+{"index":{"_index":"products","_id":"9"}}
+{"sku":"SKU-10009","title":"Laptop Stand v9","price":22.23,"stock":117,"tags":["office","gaming"],"created_at":"2026-01-02T21:00:00.000Z","vendor":{"name":"Acme","country":"CN"}}
+{"index":{"_index":"products","_id":"10"}}
+{"sku":"SKU-10010","title":"Headphones v10","price":23.6,"stock":130,"tags":["office"],"created_at":"2026-01-03T02:00:00.000Z","vendor":{"name":"Logi","country":"CH"}}
+{"index":{"_index":"products","_id":"11"}}
+{"sku":"SKU-10011","title":"Webcam v11","price":24.97,"stock":143,"tags":["office"],"created_at":"2026-01-03T07:00:00.000Z","vendor":{"name":"Dell","country":"US"}}
+{"index":{"_index":"products","_id":"12"}}
+{"sku":"SKU-10012","title":"Keyboard v12","price":26.34,"stock":156,"tags":["office","gaming"],"created_at":"2026-01-03T12:00:00.000Z","vendor":{"name":"Acme","country":"CN"}}
+{"index":{"_index":"products","_id":"13"}}
+{"sku":"SKU-10013","title":"Mouse v13","price":27.71,"stock":169,"tags":["office"],"created_at":"2026-01-03T17:00:00.000Z","vendor":{"name":"Logi","country":"CH"}}
+{"index":{"_index":"products","_id":"14"}}
+{"sku":"SKU-10014","title":"Monitor v14","price":29.08,"stock":182,"tags":["office"],"created_at":"2026-01-03T22:00:00.000Z","vendor":{"name":"Dell","country":"US"}}
+{"index":{"_index":"products","_id":"15"}}
+{"sku":"SKU-10015","title":"Laptop Stand v15","price":30.45,"stock":195,"tags":["office","gaming"],"created_at":"2026-01-04T03:00:00.000Z","vendor":{"name":"Acme","country":"CN"}}
+{"index":{"_index":"products","_id":"16"}}
+{"sku":"SKU-10016","title":"Headphones v16","price":31.82,"stock":208,"tags":["office"],"created_at":"2026-01-04T08:00:00.000Z","vendor":{"name":"Logi","country":"CH"}}
+{"index":{"_index":"products","_id":"17"}}
+{"sku":"SKU-10017","title":"Webcam v17","price":33.19,"stock":221,"tags":["office"],"created_at":"2026-01-04T13:00:00.000Z","vendor":{"name":"Dell","country":"US"}}
+{"index":{"_index":"products","_id":"18"}}
+{"sku":"SKU-10018","title":"Keyboard v18","price":34.56,"stock":234,"tags":["office","gaming"],"created_at":"2026-01-04T18:00:00.000Z","vendor":{"name":"Acme","country":"CN"}}
+{"index":{"_index":"products","_id":"19"}}
+{"sku":"SKU-10019","title":"Mouse v19","price":35.93,"stock":247,"tags":["office"],"created_at":"2026-01-04T23:00:00.000Z","vendor":{"name":"Logi","country":"CH"}}
+{"index":{"_index":"products","_id":"20"}}
+{"sku":"SKU-10020","title":"Monitor v20","price":37.3,"stock":260,"tags":["office"],"created_at":"2026-01-05T04:00:00.000Z","vendor":{"name":"Dell","country":"US"}}
+{"index":{"_index":"products","_id":"21"}}
+{"sku":"SKU-10021","title":"Laptop Stand v21","price":38.67,"stock":273,"tags":["office","gaming"],"created_at":"2026-01-05T09:00:00.000Z","vendor":{"name":"Acme","country":"CN"}}
+{"index":{"_index":"products","_id":"22"}}
+{"sku":"SKU-10022","title":"Headphones v22","price":40.04,"stock":286,"tags":["office"],"created_at":"2026-01-05T14:00:00.000Z","vendor":{"name":"Logi","country":"CH"}}
+{"index":{"_index":"products","_id":"23"}}
+{"sku":"SKU-10023","title":"Webcam v23","price":41.41,"stock":299,"tags":["office"],"created_at":"2026-01-05T19:00:00.000Z","vendor":{"name":"Dell","country":"US"}}
+{"index":{"_index":"products","_id":"24"}}
+{"sku":"SKU-10024","title":"Keyboard v24","price":42.78,"stock":312,"tags":["office","gaming"],"created_at":"2026-01-06T00:00:00.000Z","vendor":{"name":"Acme","country":"CN"}}
+{"index":{"_index":"products","_id":"25"}}
+{"sku":"SKU-10025","title":"Mouse v25","price":44.15,"stock":325,"tags":["office"],"created_at":"2026-01-06T05:00:00.000Z","vendor":{"name":"Logi","country":"CH"}}
+{"index":{"_index":"products","_id":"26"}}
+{"sku":"SKU-10026","title":"Monitor v26","price":45.52,"stock":338,"tags":["office"],"created_at":"2026-01-06T10:00:00.000Z","vendor":{"name":"Dell","country":"US"}}
+{"index":{"_index":"products","_id":"27"}}
+{"sku":"SKU-10027","title":"Laptop Stand v27","price":46.89,"stock":351,"tags":["office","gaming"],"created_at":"2026-01-06T15:00:00.000Z","vendor":{"name":"Acme","country":"CN"}}
+{"index":{"_index":"products","_id":"28"}}
+{"sku":"SKU-10028","title":"Headphones v28","price":48.26,"stock":364,"tags":["office"],"created_at":"2026-01-06T20:00:00.000Z","vendor":{"name":"Logi","country":"CH"}}
+{"index":{"_index":"products","_id":"29"}}
+{"sku":"SKU-10029","title":"Webcam v29","price":49.63,"stock":377,"tags":["office"],"created_at":"2026-01-07T01:00:00.000Z","vendor":{"name":"Dell","country":"US"}}
+{"index":{"_index":"products","_id":"30"}}
+{"sku":"SKU-10030","title":"Keyboard v30","price":51,"stock":390,"tags":["office","gaming"],"created_at":"2026-01-07T06:00:00.000Z","vendor":{"name":"Acme","country":"CN"}}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:03:00.000Z","level":"WARN","message":"request 1 handled","latency_ms":37}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:06:00.000Z","level":"ERROR","message":"request 2 handled","latency_ms":74}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:09:00.000Z","level":"INFO","message":"request 3 handled","latency_ms":111}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:12:00.000Z","level":"WARN","message":"request 4 handled","latency_ms":148}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:15:00.000Z","level":"ERROR","message":"request 5 handled","latency_ms":185}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:18:00.000Z","level":"INFO","message":"request 6 handled","latency_ms":222}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:21:00.000Z","level":"WARN","message":"request 7 handled","latency_ms":259}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:24:00.000Z","level":"ERROR","message":"request 8 handled","latency_ms":296}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:27:00.000Z","level":"INFO","message":"request 9 handled","latency_ms":333}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:30:00.000Z","level":"WARN","message":"request 10 handled","latency_ms":370}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:33:00.000Z","level":"ERROR","message":"request 11 handled","latency_ms":407}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:36:00.000Z","level":"INFO","message":"request 12 handled","latency_ms":444}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:39:00.000Z","level":"WARN","message":"request 13 handled","latency_ms":481}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:42:00.000Z","level":"ERROR","message":"request 14 handled","latency_ms":518}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:45:00.000Z","level":"INFO","message":"request 15 handled","latency_ms":555}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:48:00.000Z","level":"WARN","message":"request 16 handled","latency_ms":592}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:51:00.000Z","level":"ERROR","message":"request 17 handled","latency_ms":629}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:54:00.000Z","level":"INFO","message":"request 18 handled","latency_ms":666}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T00:57:00.000Z","level":"WARN","message":"request 19 handled","latency_ms":703}
+{"index":{"_index":"logs-app"}}
+{"@timestamp":"2026-01-02T01:00:00.000Z","level":"ERROR","message":"request 20 handled","latency_ms":740}

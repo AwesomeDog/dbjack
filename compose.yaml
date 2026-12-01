@@ -1,0 +1,98 @@
+# Test databases with sample data for dbjack.
+#   docker compose up -d                                  # start (fresh data after every "down")
+#   go run ./cmd/dbjack --config testdata/dbjack.yaml     # connect to all of them
+#   docker compose down                                   # stop and drop the data
+name: dbjack-test
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: dbjack
+      MYSQL_DATABASE: shop
+    ports: ["13306:3306"]
+    volumes: ["./testdata/mysql.sql:/docker-entrypoint-initdb.d/seed.sql:ro"]
+
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: dbjack
+      POSTGRES_DB: app
+    ports: ["15432:5432"]
+    volumes: ["./testdata/postgres.sql:/docker-entrypoint-initdb.d/seed.sql:ro"]
+
+  mongo:
+    image: mongo:7
+    ports: ["27018:27017"]
+    volumes: ["./testdata/mongo.js:/docker-entrypoint-initdb.d/seed.js:ro"]
+
+  redis:
+    image: redis:7
+    ports: ["16379:6379"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 1s
+      retries: 30
+
+  redis-seed:
+    image: redis:7
+    depends_on:
+      redis: { condition: service_healthy }
+    volumes: ["./testdata/redis.txt:/seed.txt:ro"]
+    command: ["sh", "-c", "redis-cli -h redis < /seed.txt"]
+
+  # Writes testdata/app.db (recreated on every "up").
+  sqlite-seed:
+    image: keinos/sqlite3
+    user: root
+    volumes: ["./testdata:/testdata"]
+    entrypoint: ["sh", "-c", "rm -f /testdata/app.db && sqlite3 /testdata/app.db < /testdata/sqlite.sql"]
+
+  sqlserver:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: Dbjack_123
+    ports: ["11433:1433"]
+    healthcheck:
+      test: ["CMD", "/opt/mssql-tools18/bin/sqlcmd", "-C", "-S", "localhost", "-U", "sa", "-P", "Dbjack_123", "-Q", "SELECT 1"]
+      interval: 2s
+      retries: 60
+
+  sqlserver-seed:
+    image: mcr.microsoft.com/mssql/server:2022-latest
+    platform: linux/amd64
+    depends_on:
+      sqlserver: { condition: service_healthy }
+    volumes: ["./testdata/sqlserver.sql:/seed.sql:ro"]
+    entrypoint: ["/opt/mssql-tools18/bin/sqlcmd", "-C", "-S", "sqlserver", "-U", "sa", "-P", "Dbjack_123", "-b", "-i", "/seed.sql"]
+
+  oracle:
+    image: gvenzl/oracle-free:23-slim-faststart
+    environment:
+      ORACLE_PASSWORD: dbjack
+      APP_USER: app
+      APP_USER_PASSWORD: dbjack
+    ports: ["11521:1521"]
+    volumes: ["./testdata/oracle.sql:/container-entrypoint-initdb.d/seed.sql:ro"]
+
+  elasticsearch:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    environment:
+      discovery.type: single-node
+      xpack.security.enabled: "true"
+      ELASTIC_PASSWORD: dbjack
+      ES_JAVA_OPTS: -Xms512m -Xmx512m
+    ports: ["19200:9200"]
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "-u", "elastic:dbjack", "localhost:9200/_cluster/health?wait_for_status=yellow"]
+      interval: 2s
+      retries: 60
+
+  elasticsearch-seed:
+    image: docker.elastic.co/elasticsearch/elasticsearch:8.15.3
+    depends_on:
+      elasticsearch: { condition: service_healthy }
+    volumes: ["./testdata/elasticsearch.ndjson:/seed.ndjson:ro"]
+    entrypoint: ["curl", "-sf", "-u", "elastic:dbjack", "-o", "/dev/null", "-XPOST", "elasticsearch:9200/_bulk?refresh=true", "-H", "Content-Type: application/x-ndjson", "--data-binary", "@/seed.ndjson"]

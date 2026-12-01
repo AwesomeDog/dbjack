@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+    <defs>
+        <linearGradient id="g-bg" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#1E1B4B"/><stop offset="1" stop-color="#0B0A1A"/>
+        </linearGradient>
+        <radialGradient id="g-light" cx=".5" cy=".1" r=".7">
+            <stop offset="0" stop-color="#8B5CF6" stop-opacity=".55"/><stop offset="1" stop-color="#8B5CF6" stop-opacity="0"/>
+        </radialGradient>
+        <linearGradient id="g-body" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#A78BFA"/><stop offset=".55" stop-color="#6366F1"/><stop offset="1" stop-color="#0EA5E9"/>
+        </linearGradient>
+        <linearGradient id="g-top" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#F5F3FF"/><stop offset="1" stop-color="#C7D2FE"/>
+        </linearGradient>
+        <linearGradient id="g-plug" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0" stop-color="#FFFFFF"/><stop offset="1" stop-color="#94A3B8"/>
+        </linearGradient>
+        <filter id="g-shadow" x="-30%" y="-30%" width="160%" height="170%">
+            <feGaussianBlur in="SourceAlpha" stdDeviation="8"/>
+            <feOffset dy="12" result="o"/>
+            <feFlood flood-color="#000" flood-opacity=".55"/>
+            <feComposite in2="o" operator="in"/>
+            <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+        </filter>
+    </defs>
+    <rect width="256" height="256" rx="60" fill="url(#g-bg)"/>
+    <rect width="256" height="256" rx="60" fill="url(#g-light)"/>
+    <g filter="url(#g-shadow)">
+        <path d="M64 128V192A64 24 0 0 0 192 192V128Z" fill="url(#g-body)"/>
+        <path d="M64 160A64 24 0 0 0 192 160" fill="none" stroke="#FFFFFF" stroke-opacity=".35" stroke-width="4"/>
+        <path d="M78 138V188" stroke="#FFFFFF" stroke-opacity=".3" stroke-width="6" stroke-linecap="round"/>
+        <ellipse cx="128" cy="128" rx="64" ry="24" fill="url(#g-top)"/>
+        <ellipse cx="128" cy="128" rx="16" ry="6" fill="#1E1B4B"/>
+        <g transform="translate(128 128)">
+            <path d="M0 -84C0 -98 16 -98 22 -106" fill="none" stroke="#E2E8F0" stroke-width="7" stroke-linecap="round"/>
+            <rect x="-7" y="-46" width="14" height="50" rx="7" fill="url(#g-plug)"/>
+            <rect x="-7" y="-14" width="14" height="4" fill="#475569"/>
+            <rect x="-7" y="-26" width="14" height="4" fill="#475569"/>
+            <rect x="-12" y="-46" width="24" height="8" rx="2" fill="#64748B"/>
+            <rect x="-18" y="-84" width="36" height="38" rx="10" fill="url(#g-plug)"/>
+            <rect x="-12" y="-78" width="6" height="26" rx="3" fill="#FFFFFF" fill-opacity=".7"/>
+        </g>
+        <path d="M112 128A16 6 0 0 0 144 128Z" fill="#1E1B4B"/>
+    </g>
+</svg>

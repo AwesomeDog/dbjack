@@ -1,0 +1,661 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>dbjack — Every database. One tab.</title>
+<meta name="description" content="dbjack is a single-binary web database console for MySQL, MariaDB, PostgreSQL, SQLite, SQL Server, Oracle, Elasticsearch, MongoDB and Redis. Run it locally, behind a proxy, or mount it inside your app.">
+<meta name="theme-color" content="#000000">
+<style>
+  :root {
+    --bg: #000;
+    --bg-2: #0b0b0d;
+    --tile: #151517;
+    --tile-2: #1d1d1f;
+    --line: rgba(255,255,255,.10);
+    --text: #f5f5f7;
+    --text-2: #a1a1a6;
+    --text-3: #6e6e73;
+    --link: #2997ff;
+    --blue: #0071e3;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Inter, "Segoe UI", system-ui, sans-serif;
+    --mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+    --wrap: 1080px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
+  body { background: var(--bg); color: var(--text); font-family: var(--font); font-size: 17px; line-height: 1.47; letter-spacing: -.022em; -webkit-font-smoothing: antialiased; }
+  a { color: var(--link); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, pre { font-family: var(--mono); }
+  img { display: block; max-width: 100%; }
+  .wrap { width: min(var(--wrap), calc(100% - 44px)); margin: 0 auto; }
+  section { padding: 140px 0; }
+  .center { text-align: center; }
+
+  /* ---------- Nav ---------- */
+  .nav { position: sticky; top: 0; z-index: 50; height: 48px; background: rgba(0,0,0,.72); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px); border-bottom: 1px solid var(--line); }
+  .nav .wrap { height: 100%; display: flex; align-items: center; justify-content: space-between; }
+  .logo { color: var(--text); font-weight: 600; font-size: 21px; letter-spacing: -.02em; }
+  .logo:hover { text-decoration: none; }
+  .logo b { color: #4c8dff; font-weight: 700; }
+  .nav ul { display: flex; gap: 32px; list-style: none; align-items: center; }
+  .nav ul a { color: var(--text-2); font-size: 12px; letter-spacing: 0; }
+  .nav ul a:hover { color: var(--text); text-decoration: none; }
+  .pill { display: inline-block; background: var(--blue); color: #fff !important; border-radius: 980px; padding: 4px 12px; font-size: 12px; font-weight: 400; }
+  .pill:hover { background: #0077ed; text-decoration: none; }
+  @media (max-width: 760px) { .nav ul li:not(:last-child) { display: none; } }
+
+  /* ---------- Type ---------- */
+  .eyebrow { font-size: 21px; font-weight: 600; color: var(--text-2); letter-spacing: .01em; margin-bottom: 8px; }
+  .h-xl { font-size: clamp(48px, 8.4vw, 96px); line-height: 1.04; font-weight: 700; letter-spacing: -.035em; }
+  .h-l  { font-size: clamp(40px, 6vw, 64px); line-height: 1.06; font-weight: 700; letter-spacing: -.03em; }
+  .h-m  { font-size: clamp(28px, 3.6vw, 40px); line-height: 1.1; font-weight: 700; letter-spacing: -.025em; }
+  .h-s  { font-size: 24px; line-height: 1.17; font-weight: 600; letter-spacing: -.02em; }
+  .lead { font-size: clamp(19px, 2.1vw, 24px); line-height: 1.38; color: var(--text-2); font-weight: 500; letter-spacing: -.015em; max-width: 760px; }
+  .center .lead { margin-left: auto; margin-right: auto; }
+  .grad { background: linear-gradient(90deg, #4c8dff 0%, #a970ff 45%, #ff6a88 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .grad-2 { background: linear-gradient(180deg, #fff 30%, #8a8a8f 100%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .em { color: var(--text); }
+
+  /* ---------- Hero ---------- */
+  .hero { padding: 92px 0 0; overflow: hidden; position: relative; }
+  .hero::before { content: ""; position: absolute; inset: -20% -10% auto; height: 900px; background: radial-gradient(ellipse 50% 40% at 50% 38%, rgba(76,141,255,.22), transparent 70%), radial-gradient(ellipse 30% 30% at 70% 30%, rgba(169,112,255,.14), transparent 70%); pointer-events: none; }
+  .hero .wrap { position: relative; }
+  .hero .lead { margin-top: 18px; }
+  .ctas { margin-top: 32px; display: flex; gap: 28px; justify-content: center; align-items: center; flex-wrap: wrap; }
+  .btn { display: inline-block; background: var(--blue); color: #fff; border-radius: 980px; padding: 12px 24px; font-size: 17px; }
+  .btn:hover { background: #0077ed; text-decoration: none; }
+  .more::after { content: " \203A"; }
+  .hero-shot { width: min(1280px, calc(100% - 24px)); margin: 64px auto 0; position: relative; }
+  .hero-shot img { width: 100%; height: auto; }
+  .hero-shot::after { content: ""; position: absolute; left: 10%; right: 10%; bottom: -40px; height: 120px; background: radial-gradient(ellipse at center, rgba(76,141,255,.25), transparent 70%); filter: blur(20px); z-index: -1; }
+  .engines-line { margin-top: 28px; color: var(--text-3); font-size: 14px; letter-spacing: 0; }
+
+  /* ---------- Crops of the screenshot ---------- */
+  .crop { width: 100%; background-image: url("img/dark.svg"); background-repeat: no-repeat; border-radius: 14px; background-color: #1e1f22; }
+  .crop-editor   { aspect-ratio: 1095 / 380; background-size: 131.5% auto; background-position: 91.9% 43.9%; }
+  .crop-result   { aspect-ratio: 1095 / 220; background-size: 131.5% auto; background-position: 91.9% 91.9%; }
+  .crop-explorer { aspect-ratio: 290 / 620; background-size: 496.6% auto; background-position: 2.5% 64.3%; }
+  .crop-url      { aspect-ratio: 640 / 40;  background-size: 225% auto; background-position: 18.75% 8.4%; border-radius: 10px; }
+  .crop-search   { aspect-ratio: 300 / 44;  background-size: 480% auto; background-position: 50% 12.2%; border-radius: 10px; }
+
+  /* ---------- Engines ---------- */
+  .engines { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-top: 64px; }
+  .engine { background: var(--tile); border-radius: 22px; padding: 28px 20px 26px; text-align: center; }
+  .badge { width: 52px; height: 52px; border-radius: 12px; display: grid; place-items: center; margin: 0 auto 16px; overflow: hidden; }
+  .badge:hover { text-decoration: none; }
+  .badge img { width: 100%; height: 100%; object-fit: contain; }
+  .badge.pair { width: 112px; display: flex; gap: 8px; justify-content: center; overflow: visible; }
+  .badge.pair a { display: block; width: 52px; height: 52px; border-radius: 12px; overflow: hidden; }
+  .badge.pair a:hover { text-decoration: none; }
+  .badge.ms img { object-fit: cover; transform: scale(2.1); transform-origin: 50% 36%; }
+  .engine h3 { font-size: 19px; font-weight: 600; }
+  .engine p { color: var(--text-2); font-size: 14px; margin-top: 6px; line-height: 1.4; letter-spacing: -.01em; }
+  @media (max-width: 900px) { .engines { grid-template-columns: repeat(2, 1fr); } }
+
+  /* ---------- Six jobs ---------- */
+  .jobs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1px; background: var(--line); border-radius: 22px; overflow: hidden; margin-top: 64px; }
+  .job { background: var(--bg-2); padding: 36px 32px 40px; }
+  .job .n { font-family: var(--mono); color: var(--text-3); font-size: 13px; }
+  .job h3 { font-size: 28px; font-weight: 700; letter-spacing: -.025em; margin: 10px 0 8px; }
+  .job p { color: var(--text-2); font-size: 15px; line-height: 1.5; letter-spacing: -.01em; }
+  @media (max-width: 860px) { .jobs { grid-template-columns: 1fr; } }
+
+  /* ---------- Bento ---------- */
+  .bento { display: grid; grid-template-columns: repeat(6, 1fr); gap: 20px; margin-top: 64px; }
+  .tile { background: var(--tile); border-radius: 28px; padding: 40px; overflow: hidden; position: relative; }
+  .tile .k { font-size: 14px; font-weight: 600; color: var(--text-2); letter-spacing: 0; margin-bottom: 8px; }
+  .tile h3 { font-size: clamp(26px, 2.6vw, 32px); line-height: 1.12; font-weight: 700; letter-spacing: -.025em; }
+  .tile p { color: var(--text-2); margin-top: 12px; font-size: 16px; line-height: 1.5; letter-spacing: -.012em; }
+  .tile .media { margin-top: 32px; }
+  .span-6 { grid-column: span 6; } .span-4 { grid-column: span 4; } .span-3 { grid-column: span 3; } .span-2 { grid-column: span 2; }
+  @media (max-width: 900px) { .span-4, .span-3, .span-2 { grid-column: span 6; } }
+  .tile.split { display: grid; grid-template-columns: 1fr 260px; gap: 40px; align-items: center; }
+  @media (max-width: 700px) { .tile.split { grid-template-columns: 1fr; } }
+  .big { font-size: clamp(56px, 6vw, 80px); font-weight: 700; letter-spacing: -.04em; line-height: 1; }
+  .kbd { display: inline-block; font-family: var(--font); font-size: 15px; font-weight: 600; border: 1px solid rgba(255,255,255,.22); border-bottom-width: 3px; border-radius: 9px; padding: 6px 14px; color: var(--text); background: #232326; margin-right: 6px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 24px; }
+  .chip { font-family: var(--mono); font-size: 12.5px; color: #d2d2d7; background: #232326; border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; letter-spacing: 0; }
+  .pending { margin-top: 28px; font-family: var(--mono); font-size: 13px; border-radius: 14px; overflow: hidden; border: 1px solid var(--line); letter-spacing: 0; }
+  .pending div { padding: 10px 16px; display: flex; gap: 14px; background: #1b1c1f; border-top: 1px solid var(--line); }
+  .pending div:first-child { border-top: 0; }
+  .pending .t { width: 64px; color: var(--text-3); }
+  .pending .u { background: rgba(41,151,255,.10); } .pending .u .t { color: #6cb4ff; }
+  .pending .a { background: rgba(48,209,88,.10); }  .pending .a .t { color: #4fd879; }
+  .pending .d { background: rgba(255,69,58,.10); text-decoration: line-through; color: var(--text-3); } .pending .d .t { color: #ff6961; text-decoration: none; }
+  .pending .foot { justify-content: flex-end; gap: 10px; background: #151517; }
+  .pending .b { padding: 3px 12px; border-radius: 6px; font-family: var(--font); font-size: 12px; background: #2c2c2e; color: var(--text); }
+  .pending .b.p { background: var(--blue); }
+
+  /* ---------- Stats ---------- */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 40px; margin-top: 72px; text-align: center; }
+  .stat .v { font-size: clamp(44px, 5vw, 64px); font-weight: 700; letter-spacing: -.04em; line-height: 1.05; }
+  .stat .l { color: var(--text-2); font-size: 15px; margin-top: 10px; letter-spacing: -.01em; line-height: 1.4; }
+  @media (max-width: 860px) { .stats { grid-template-columns: repeat(2, 1fr); } }
+
+  /* ---------- Deep links ---------- */
+  .url-frame { max-width: 880px; margin: 56px auto 0; padding: 18px; background: var(--tile); border-radius: 22px; }
+  .links { margin-top: 28px; border-radius: 22px; background: var(--tile); overflow: hidden; }
+  .link-row { display: grid; grid-template-columns: 240px 1fr; gap: 24px; padding: 18px 28px; border-top: 1px solid var(--line); align-items: baseline; }
+  .link-row:first-child { border-top: 0; }
+  .link-row span { color: var(--text-2); font-size: 15px; letter-spacing: -.01em; }
+  .link-row code { font-size: 13.5px; color: #d2d2d7; word-break: break-all; letter-spacing: 0; }
+  .link-row code i { font-style: normal; color: #6cb4ff; }
+  .link-row code u { text-decoration: none; color: #c89bff; }
+  @media (max-width: 760px) { .link-row { grid-template-columns: 1fr; gap: 6px; } }
+
+  /* ---------- Deploy ---------- */
+  .tabs { display: inline-flex; background: #1d1d1f; border-radius: 980px; padding: 4px; margin-top: 48px; gap: 2px; flex-wrap: wrap; justify-content: center; }
+  .tabs button { border: 0; background: transparent; color: var(--text-2); font: 500 15px var(--font); padding: 9px 20px; border-radius: 980px; cursor: pointer; letter-spacing: -.01em; }
+  .tabs button[aria-selected="true"] { background: #f5f5f7; color: #1d1d1f; }
+  .panel { display: none; margin-top: 40px; text-align: left; }
+  .panel.on { display: grid; grid-template-columns: 340px 1fr; gap: 48px; align-items: start; animation: fade .5s ease; }
+  @media (max-width: 860px) { .panel.on { grid-template-columns: 1fr; gap: 24px; } }
+  .panel h3 { font-size: 28px; font-weight: 700; letter-spacing: -.025em; line-height: 1.15; }
+  .panel p { color: var(--text-2); margin-top: 12px; font-size: 16px; line-height: 1.5; }
+  .panel .tag { display: inline-block; font-size: 12px; font-weight: 600; color: #4fd879; border: 1px solid rgba(79,216,121,.4); border-radius: 980px; padding: 2px 10px; margin-bottom: 14px; letter-spacing: 0; }
+  .code { position: relative; background: #111113; border: 1px solid var(--line); border-radius: 18px; overflow: hidden; }
+  .code + .code { margin-top: 14px; }
+  .code .bar { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px; border-bottom: 1px solid var(--line); font-size: 12px; color: var(--text-3); letter-spacing: 0; }
+  .code .copy { background: none; border: 0; color: var(--link); font: 12px var(--font); cursor: pointer; }
+  .code pre { padding: 18px 20px; overflow-x: auto; font-size: 13.5px; line-height: 1.65; color: #e6e6ea; letter-spacing: 0; }
+  .c { color: #6e7681; } .s { color: #a5d6a7; } .kw { color: #ff7ab2; } .fn { color: #6cb4ff; }
+  @keyframes fade { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+
+  /* ---------- Principles ---------- */
+  .principles { display: grid; grid-template-columns: repeat(2, 1fr); gap: 20px; margin-top: 64px; }
+  .principle { background: var(--tile); border-radius: 22px; padding: 36px; }
+  .principle .ic { width: 40px; height: 40px; margin-bottom: 18px; }
+  .principle h3 { font-size: 22px; font-weight: 600; letter-spacing: -.02em; }
+  .principle p { color: var(--text-2); margin-top: 8px; font-size: 15.5px; line-height: 1.5; letter-spacing: -.01em; }
+  .note { margin-top: 28px; color: var(--text-3); font-size: 14px; letter-spacing: -.005em; }
+  @media (max-width: 760px) { .principles { grid-template-columns: 1fr; } }
+
+  /* ---------- Compare ---------- */
+  .compare { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 64px; border-top: 1px solid var(--line); }
+  .cmp { padding: 32px 24px 8px; border-left: 1px solid var(--line); }
+  .cmp:first-child { border-left: 0; padding-left: 0; }
+  .cmp .vs { color: var(--text-3); font-size: 14px; letter-spacing: 0; }
+  .cmp h3 { font-size: 24px; font-weight: 700; letter-spacing: -.025em; margin: 4px 0 18px; }
+  .cmp li { list-style: none; color: var(--text-2); font-size: 15px; line-height: 1.45; padding: 8px 0 8px 22px; position: relative; letter-spacing: -.01em; }
+  .cmp li::before { content: "+"; position: absolute; left: 0; color: #4fd879; font-weight: 700; }
+  .cmp li.minus::before { content: "\2013"; color: var(--text-3); }
+  @media (max-width: 900px) { .compare { grid-template-columns: repeat(2, 1fr); } .cmp:nth-child(3) { border-left: 0; padding-left: 0; } }
+  @media (max-width: 560px) { .compare { grid-template-columns: 1fr; } .cmp { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); } }
+
+  /* ---------- Specs ---------- */
+  .specs { margin-top: 56px; border-top: 1px solid var(--line); }
+  .spec { display: grid; grid-template-columns: 260px 1fr; gap: 32px; padding: 32px 0; border-bottom: 1px solid var(--line); }
+  .spec h3 { font-size: 21px; font-weight: 600; letter-spacing: -.02em; }
+  .spec ul { list-style: none; }
+  .spec li { color: var(--text-2); font-size: 16px; line-height: 1.5; padding: 3px 0; letter-spacing: -.01em; }
+  .spec li strong { color: var(--text); font-weight: 600; }
+  .spec code { font-size: 14px; color: #d2d2d7; }
+  @media (max-width: 760px) { .spec { grid-template-columns: 1fr; gap: 10px; } }
+
+  /* ---------- Final CTA / Footer ---------- */
+  .final { padding: 160px 0; text-align: center; background: radial-gradient(ellipse 50% 60% at 50% 100%, rgba(76,141,255,.18), transparent 70%); }
+  .final .code { max-width: 720px; margin: 40px auto 0; text-align: left; }
+  .final .panel .code { max-width: none; margin: 0; }
+  footer { background: #1d1d1f; color: var(--text-3); font-size: 12px; padding: 22px 0 28px; letter-spacing: -.005em; }
+  footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  footer a { color: var(--text-2); }
+
+  /* ---------- Reveal ---------- */
+  .rv { opacity: 0; transform: translateY(40px); transition: opacity 1s cubic-bezier(.2,.7,.2,1), transform 1s cubic-bezier(.2,.7,.2,1); }
+  .rv.in { opacity: 1; transform: none; }
+  .hero-shot.rv { transform: translateY(60px) scale(.96); }
+  .hero-shot.rv.in { transform: none; }
+  @media (prefers-reduced-motion: reduce) { .rv { opacity: 1; transform: none; transition: none; } html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<nav class="nav" aria-label="Primary">
+  <div class="wrap">
+    <a class="logo" href="#top">db<b>jack</b></a>
+    <ul>
+      <li><a href="#overview">Overview</a></li>
+      <li><a href="#engines">Engines</a></li>
+      <li><a href="#features">Features</a></li>
+      <li><a href="#deploy">Deploy</a></li>
+      <li><a href="#specs">Tech Specs</a></li>
+      <li><a class="pill" href="#get">Get dbjack</a></li>
+    </ul>
+  </div>
+</nav>
+
+<!-- ======================= Hero ======================= -->
+<header class="hero center" id="top">
+  <div class="wrap">
+    <p class="eyebrow rv">dbjack</p>
+    <h1 class="h-xl rv"><span class="grad-2">Every database.</span><br><span class="grad">One tab.</span></h1>
+    <p class="lead rv">A single-binary web console for MySQL, PostgreSQL, SQLite, SQL Server, Oracle, Elasticsearch, MongoDB, and Redis. Run it on your laptop, put it behind a proxy, or mount it inside your app.</p>
+    <div class="ctas rv">
+      <a class="btn" href="#get">Get started</a>
+      <a class="more" href="https://github.com/AwesomeDog/dbjack">View on GitHub</a>
+    </div>
+  </div>
+  <div class="hero-shot rv">
+    <img src="img/dark.svg" width="1440" height="900" alt="dbjack in the Darcula theme: Database Explorer across five engines, a Query Console with SQL, and a Result grid.">
+  </div>
+  <p class="engines-line">MySQL · MariaDB · PostgreSQL · SQLite · MongoDB · Redis</p>
+</header>
+
+<!-- ======================= Overview / Six jobs ======================= -->
+<section id="overview">
+  <div class="wrap center">
+    <h2 class="h-l rv">Six jobs.<br><span class="grad-2">Nothing else.</span></h2>
+    <p class="lead rv" style="margin-top:20px">dbjack does exactly what you open a database client for — and leaves out everything you don’t.</p>
+    <div class="jobs rv" style="text-align:left">
+      <div class="job"><div class="n">01</div><h3>Connect.</h3><p>Data sources come from a config file, the command line, or environment variables — as native URIs. TLS and timeouts ride along as URI parameters.</p></div>
+      <div class="job"><div class="n">02</div><h3>Find.</h3><p>Database Explorer spans every data source. Speed Search the tree, or double&#8209;Shift for Search Everywhere: objects, actions, and Live Templates.</p></div>
+      <div class="job"><div class="n">03</div><h3>Read.</h3><p>Query Console with per-engine completion, multi-statement execution, Explain Plan, and a Result grid that scrolls 100k rows smoothly.</p></div>
+      <div class="job"><div class="n">04</div><h3>Edit.</h3><p>Data Editor stages your changes, highlights them, and sends them on Submit. Preview Pending Changes when you want to — never because you have to.</p></div>
+      <div class="job"><div class="n">05</div><h3>Reshape.</h3><p>Create and Modify Table share one non-modal dialog. Every generated statement can be previewed, edited, and executed — SQLite rebuilds included.</p></div>
+      <div class="job"><div class="n">06</div><h3>Move.</h3><p>Export, Import, Run Script, and Copy Table to — streamed end to end. SQL, CSV, JSON / ndjson, and Redis command files. No dump tools required.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Engines ======================= -->
+<section id="engines" style="background:var(--bg-2)">
+  <div class="wrap center">
+    <p class="eyebrow rv">Eight engines</p>
+    <h2 class="h-l rv">One explorer<br>for all of them.</h2>
+    <p class="lead rv" style="margin-top:20px">Relational, document, and key-value stores sit side by side in one tree, each speaking its own language — SQL, the mongo shell, or Redis commands.</p>
+    <div class="engines rv">
+      <div class="engine"><div class="badge pair">
+        <a href="https://www.mysql.com" target="_blank" rel="noopener noreferrer" aria-label="MySQL"><img src="https://www.mysql.com/favicon.ico" alt="MySQL" width="52" height="52" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a>
+        <a href="https://mariadb.org" target="_blank" rel="noopener noreferrer" aria-label="MariaDB"><img src="https://mariadb.org/wp-content/uploads/2026/11/cropped-mariaDB_icon-192x192.png" alt="MariaDB" width="52" height="52" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a>
+      </div><h3>MySQL · MariaDB</h3><p>Multi-statement SQL, <code>SHOW CREATE</code>, <code>KILL QUERY</code>.</p></div>
+      <div class="engine"><a class="badge" href="https://www.postgresql.org" target="_blank" rel="noopener noreferrer" aria-label="PostgreSQL"><img src="https://www.postgresql.org/media/img/about/press/elephant.png" alt="PostgreSQL" width="52" height="52" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a><h3>PostgreSQL</h3><p>Schemas, <code>search_path</code>, COPY, DDL rebuilt from catalogs.</p></div>
+      <div class="engine"><a class="badge" href="https://www.sqlite.org" target="_blank" rel="noopener noreferrer" aria-label="SQLite"><img src="https://www.sqlite.org/images/sqlite370_banner.svg" alt="SQLite" width="52" height="52" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a><h3>SQLite</h3><p>A single file. Pure Go driver. No cgo.</p></div>
+      <div class="engine"><a class="badge ms" href="https://www.microsoft.com/en-us/sql-server" target="_blank" rel="noopener noreferrer" aria-label="Microsoft SQL Server"><img src="https://cdn-dynmedia-1.microsoft.com/is/image/microsoftcorp/272650-Overview-1.3-new-800x513?wid=257&amp;hei=257&amp;fit=crop" alt="Microsoft SQL Server" width="52" height="52" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a><h3>SQL Server</h3><p>Databases and schemas, <code>GO</code> batches, DDL rebuilt from catalogs.</p></div>
+      <div class="engine"><a class="badge" href="https://www.oracle.com/database" target="_blank" rel="noopener noreferrer" aria-label="Oracle"><img src="https://www.oracle.com/a/ocom/img/oracle-logo.png" alt="Oracle" width="52" height="52" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a><h3>Oracle</h3><p>PL/SQL blocks, <code>DBMS_METADATA</code> DDL, <code>DBMS_XPLAN</code> plans.</p></div>
+      <div class="engine"><a class="badge" href="https://www.elastic.co/elasticsearch" target="_blank" rel="noopener noreferrer" aria-label="Elasticsearch"><img src="https://images.contentstack.io/v3/assets/bltefdd0b53724fa2ce/blt850b5bd506c6b3ce/5d0cfe28d8ff351753cbf2ad/logo-elastic-search-color-64.svg" alt="Elasticsearch" width="52" height="52" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a><h3>Elasticsearch</h3><p>Indices as tables, read-only ES SQL, mapping as DDL.</p></div>
+      <div class="engine"><a class="badge" href="https://www.mongodb.com" target="_blank" rel="noopener noreferrer" aria-label="MongoDB"><img src="https://www.mongodb.com/favicon.ico" alt="MongoDB" width="52" height="52" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a><h3>MongoDB</h3><p>Shell subset, Tree view, Extended JSON editing.</p></div>
+      <div class="engine"><a class="badge" href="https://redis.io" target="_blank" rel="noopener noreferrer" aria-label="Redis"><img src="https://redis.io/icon.png" alt="Redis" width="52" height="52" loading="lazy" decoding="async" referrerpolicy="no-referrer"></a><h3>Redis</h3><p>Prefix tree from SCAN, type-aware editors, cluster aware.</p></div>
+    </div>
+    <div class="bento rv" style="text-align:left">
+      <div class="tile split span-6">
+        <div>
+          <p class="k">Database Explorer</p>
+          <h3>Lazy, cached,<br>and color-coded.</h3>
+          <p>Metadata is introspected on demand and refreshed automatically after DDL succeeds. Hover a table for an estimated row count from statistics — never a <code>COUNT(*)</code>. Give production a red Data Source Color and it follows you into every tab and editor.</p>
+          <p>Redis keys group by delimiter into a browsable prefix tree, with <em>Continue Scanning</em> instead of one giant scan.</p>
+        </div>
+        <div class="crop crop-explorer" role="img" aria-label="Database Explorer showing MySQL, PostgreSQL, SQLite, MongoDB and Redis data sources"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Features (bento) ======================= -->
+<section id="features">
+  <div class="wrap">
+    <div class="center">
+      <p class="eyebrow rv">Feels familiar</p>
+      <h2 class="h-l rv">Your GUI client’s muscle memory.<br><span class="grad">Now in a browser.</span></h2>
+      <p class="lead rv" style="margin-top:20px">dbjack reuses the terms, entry points, and interactions you already know — Query Console, Data Editor, Services, Live Templates — instead of inventing new ones.</p>
+    </div>
+
+    <div class="bento">
+      <div class="tile span-6 rv">
+        <p class="k">Query Console</p>
+        <h3>Write it. <span class="grad">Cmd+Enter.</span> Done.</h3>
+        <p>Highlighting and completion per engine — alias-aware SQL columns, Redis commands and arguments, Mongo methods and operators. Run the statement at the caret, the selection, or everything. Stop really stops: cancellation goes to the engine.</p>
+        <div class="media crop crop-editor" role="img" aria-label="Query Console with an SQL aggregate query"></div>
+      </div>
+
+      <div class="tile span-6 rv">
+        <p class="k">Result</p>
+        <h3>A hundred thousand rows. Still smooth.</h3>
+        <p>Virtual scrolling, column type icons, Table / Tree / Text views. Copy the selection as TSV, CSV, JSON, SQL Inserts, Markdown, or a ready-to-paste <code>IN (…)</code> list.</p>
+        <div class="media crop crop-result" role="img" aria-label="Result grid with five rows"></div>
+      </div>
+
+      <div class="tile span-3 rv">
+        <p class="k">Data Editor</p>
+        <h3>Stage. Review.<br>Submit.</h3>
+        <p>Edit cells, add, clone, or delete rows — all staged and highlighted until you Submit or Revert.</p>
+        <div class="pending" aria-hidden="true">
+          <div class="u"><span class="t">UPDATE</span>orders · status = 'shipped'</div>
+          <div class="a"><span class="t">INSERT</span>orders · id 1043</div>
+          <div class="d"><span class="t">DELETE</span>orders · id 977</div>
+          <div class="foot"><span class="b">Revert</span><span class="b">Preview</span><span class="b p">Submit</span></div>
+        </div>
+      </div>
+
+      <div class="tile span-3 rv">
+        <p class="k">Search Everywhere</p>
+        <h3>Double Shift.<br>Anything.</h3>
+        <p>Tables, collections, key prefixes, actions, and Live Templates across every data source, from one box.</p>
+        <div class="media" style="margin-top:36px"><span class="kbd">⇧</span><span class="kbd">⇧</span></div>
+        <div class="crop crop-search" style="margin-top:28px" role="img" aria-label="Search Everywhere box"></div>
+      </div>
+
+      <div class="tile span-4 rv">
+        <p class="k">Live Templates</p>
+        <h3>Admin panels, replaced by a few keystrokes.</h3>
+        <p>Process lists, lock waits, table bloat, slow logs, big keys, grants — built in per engine. Type an abbreviation, press Tab, fill the blanks.</p>
+        <div class="chips">
+          <span class="chip">SHOW PROCESSLIST</span><span class="chip">pg_stat_activity</span><span class="chip">VACUUM</span><span class="chip">PRAGMA integrity_check</span><span class="chip">currentOp / killOp</span><span class="chip">$indexStats</span><span class="chip">SLOWLOG GET</span><span class="chip">CLIENT LIST</span><span class="chip">ACL LIST</span>
+        </div>
+      </div>
+
+      <div class="tile span-2 rv">
+        <p class="k">Terminal</p>
+        <h3>A shell, one tab away.</h3>
+        <p>A shell on the dbjack host per tab. Pick any installed shell.</p>
+        <div class="code" style="margin-top:28px"><pre><span class="c">~/app</span> <span class="fn">$</span> ls -lh app.db
+-rw-r--r--  48M app.db</pre></div>
+      </div>
+
+      <div class="tile span-2 rv">
+        <p class="k">Explain</p>
+        <h3>Plan, or Analyse.</h3>
+        <p>Explain Plan shows the plan. Explain Analyse runs it, where the engine supports it. Table, JSON, or Text.</p>
+      </div>
+
+      <div class="tile span-2 rv">
+        <p class="k">Transactions</p>
+        <h3>Tx: Auto or Manual.</h3>
+        <p>Per tab, per session, for every SQL engine. Commit and Rollback live right in the toolbar.</p>
+      </div>
+
+      <div class="tile span-2 rv">
+        <p class="k">Workspace</p>
+        <h3>Pick up where you left off.</h3>
+        <p>Open tabs and unexecuted console text come back on reload. Settings and Query History stay in your browser.</p>
+      </div>
+    </div>
+
+    <div class="stats">
+      <div class="stat rv"><div class="v grad">&lt; 1 s</div><div class="l">Cold start, from a single binary.</div></div>
+      <div class="stat rv"><div class="v grad">1 GB</div><div class="l">SQL file imported by streaming, with flat memory.</div></div>
+      <div class="stat rv"><div class="v grad">100k</div><div class="l">Result rows, scrolling smoothly.</div></div>
+      <div class="stat rv"><div class="v grad">0</div><div class="l">cgo, external dump tools, or server-side accounts.</div></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Deep links ======================= -->
+<section id="links" style="background:var(--bg-2)">
+  <div class="wrap">
+    <div class="center">
+      <p class="eyebrow rv">Deep Links</p>
+      <h2 class="h-l rv">The URL<br><span class="grad">is the state.</span></h2>
+      <p class="lead rv" style="margin-top:20px">Every table, filter, sort, and prefilled query has an address. Drop one in a bug report, a runbook, or your own admin UI — and land exactly there.</p>
+    </div>
+    <div class="url-frame rv"><div class="crop crop-url" role="img" aria-label="Address bar showing a dbjack console deep link"></div></div>
+    <div class="links rv">
+      <div class="link-row"><span>Orders for user 42 · PostgreSQL</span><code>/admin/db/<i>data</i>/main@6f3a9c21/app/public/orders?<u>filter</u>=user_id = 42&amp;<u>order</u>=created_at DESC</code></div>
+      <div class="link-row"><span>Same, in MongoDB</span><code>/admin/db/<i>data</i>/events@2b81de40/shop/orders?<u>filter</u>={userId: 42}&amp;<u>order</u>={createdAt: -1}</code></div>
+      <div class="link-row"><span>A session key · Redis</span><code>/admin/db/<i>data</i>/cache@7c05af13/0/session:42</code></div>
+      <div class="link-row"><span>Table DDL · SQLite</span><code>/admin/db/<i>ddl</i>/@9e42b7ac/main/users</code></div>
+      <div class="link-row"><span>Prefilled query, never auto-run</span><code>/admin/db/<i>console</i>/main@6f3a9c21/app/public?<u>q</u>=SELECT count(*) FROM orders</code></div>
+    </div>
+    <p class="note center rv">Data sources are addressed by a short hash of their URI. Credentials never appear in a link.</p>
+  </div>
+</section>
+
+<!-- ======================= Deploy ======================= -->
+<section id="deploy">
+  <div class="wrap center">
+    <p class="eyebrow rv">Deploy</p>
+    <h2 class="h-l rv">One binary.<br><span class="grad-2">Four ways to run it.</span></h2>
+    <p class="lead rv" style="margin-top:20px">Pure Go with the frontend embedded. Same features in every mode — pick by what sits in front of it.</p>
+
+    <div class="tabs rv" role="tablist">
+      <button role="tab" aria-selected="true" data-p="p-local">Local</button>
+      <button role="tab" aria-selected="false" data-p="p-server">Server</button>
+      <button role="tab" aria-selected="false" data-p="p-go">Embedded in Go</button>
+      <button role="tab" aria-selected="false" data-p="p-sidecar">Sidecar</button>
+    </div>
+
+    <div class="panel on" id="p-local" role="tabpanel">
+      <div>
+        <h3>Just you, on your machine.</h3>
+        <p>Zero config. Pass URIs as arguments; dbjack listens on loopback and opens your browser.</p>
+      </div>
+      <div class="code"><div class="bar"><span>Terminal</span><button class="copy">Copy</button></div><pre>dbjack file:./app.db mysql://root@127.0.0.1:3306/app redis://127.0.0.1:6379</pre></div>
+    </div>
+
+    <div class="panel" id="p-server" role="tabpanel">
+      <div>
+        <span class="tag">Recommended when others can reach it</span>
+        <h3>A container behind your reverse proxy.</h3>
+        <p>Your proxy handles authentication. <code>DBJACK_BASE_PATH</code> lets dbjack share a domain with your app.</p>
+      </div>
+      <div class="code"><div class="bar"><span>Docker</span><button class="copy">Copy</button></div><pre>docker run -p 1618:1618 \
+  -e DBJACK_LISTEN=0.0.0.0:1618 \
+  -e DBJACK_BASE_PATH=/admin/db \
+  -e DBJACK_DATASOURCE_TEST=<span class="s">"postgres://dev:***@pg-test:5432/app"</span> \
+  -e DBJACK_DATASOURCE_PROD=<span class="s">"mysql://ro_user:***@10.0.0.5:3306/shop"</span> \
+  ghcr.io/awesomedog/dbjack</pre></div>
+    </div>
+
+    <div class="panel" id="p-go" role="tabpanel">
+      <div>
+        <h3>An admin page you didn’t have to write.</h3>
+        <p>Mount an <code>http.Handler</code> at <code>/admin/db</code>, behind your own middleware. No ORM, no model registration — it talks straight to the data store.</p>
+      </div>
+      <div>
+        <div class="code"><div class="bar"><span>Terminal</span><button class="copy">Copy</button></div><pre>git clone --depth 1 https://github.com/AwesomeDog/dbjack ../dbjack
+pnpm -C ../dbjack/web install &amp;&amp; pnpm -C ../dbjack/web build
+go mod edit -replace github.com/AwesomeDog/dbjack=../dbjack &amp;&amp; go mod tidy</pre></div>
+        <div class="code"><div class="bar"><span>main.go</span><button class="copy">Copy</button></div><pre><span class="kw">import</span> <span class="s">"github.com/AwesomeDog/dbjack"</span>
+
+<span class="c">// DataSource has the same three fields as datasources[]</span>
+h, err := dbjack.<span class="fn">New</span>(dbjack.Options{BasePath: <span class="s">"/admin/db"</span>,
+    DataSources: []dbjack.DataSource{{Name: <span class="s">"main"</span>, URI: os.<span class="fn">Getenv</span>(<span class="s">"MAIN_DB_URI"</span>)}}})
+<span class="kw">if</span> err != <span class="kw">nil</span> { log.<span class="fn">Fatal</span>(err) }
+mux.<span class="fn">Handle</span>(<span class="s">"/admin/db/"</span>, h)</pre></div>
+      </div>
+    </div>
+
+    <div class="panel" id="p-sidecar" role="tabpanel">
+      <div>
+        <h3>Any other stack, as a sidecar.</h3>
+        <p>Run dbjack next to your app and route <code>/admin/db</code> through it, so your middleware applies. Spring Boot shown; WebSocket is proxied too.</p>
+      </div>
+      <div>
+        <div class="code"><div class="bar"><span>Dockerfile</span><button class="copy">Copy</button></div><pre><span class="kw">COPY</span> --from=ghcr.io/awesomedog/dbjack:latest /dbjack /usr/local/bin/dbjack</pre></div>
+        <div class="code"><div class="bar"><span>DbjackConfig.java</span><button class="copy">Copy</button></div><pre>ProcessBuilder pb = <span class="kw">new</span> <span class="fn">ProcessBuilder</span>(<span class="s">"dbjack"</span>, <span class="s">"--listen"</span>, <span class="s">"127.0.0.1:1618"</span>, <span class="s">"--base-path"</span>, <span class="s">"/admin/db"</span>);
+pb.<span class="fn">environment</span>().<span class="fn">put</span>(<span class="s">"DBJACK_DATASOURCE_MAIN"</span>, System.<span class="fn">getenv</span>(<span class="s">"MAIN_DB_URI"</span>)); <span class="c">// env, not argv</span>
+pb.<span class="fn">inheritIO</span>().<span class="fn">start</span>();
+
+@Bean
+RouterFunction&lt;ServerResponse&gt; <span class="fn">dbjack</span>() {
+    <span class="kw">return</span> <span class="fn">route</span>(<span class="s">"dbjack"</span>).<span class="fn">route</span>(<span class="fn">path</span>(<span class="s">"/admin/db"</span>, <span class="s">"/admin/db/**"</span>), <span class="fn">http</span>())
+        .<span class="fn">before</span>(<span class="fn">uri</span>(<span class="s">"http://127.0.0.1:1618"</span>))
+        .<span class="fn">before</span>(<span class="fn">removeRequestHeader</span>(<span class="s">"Origin"</span>))
+        .<span class="fn">build</span>();
+}</pre></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Principles ======================= -->
+<section id="principles" style="background:var(--bg-2)">
+  <div class="wrap">
+    <div class="center">
+      <p class="eyebrow rv">By design</p>
+      <h2 class="h-l rv">Hands off<br><span class="grad-2">your databases.</span></h2>
+    </div>
+    <div class="principles">
+      <div class="principle rv">
+        <svg class="ic" viewBox="0 0 40 40" fill="none" stroke="#4c8dff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="18" width="22" height="15" rx="4"/><path d="M14 18v-4a6 6 0 0 1 12 0v4"/></svg>
+        <h3>Credentials stay on the server.</h3>
+        <p>Connection URIs live on the Go side and are never sent to the browser. Logs are masked. Cell content is never rendered as HTML.</p>
+      </div>
+      <div class="principle rv">
+        <svg class="ic" viewBox="0 0 40 40" fill="none" stroke="#a970ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="20" cy="11" rx="11" ry="4"/><path d="M9 11v18c0 2.2 4.9 4 11 4s11-1.8 11-4V11"/><path d="M9 20c0 2.2 4.9 4 11 4s11-1.8 11-4"/></svg>
+        <h3>Nothing left behind.</h3>
+        <p>dbjack never creates helper tables, schemas, or keys in your database. The only objects it creates are the ones you ask for.</p>
+      </div>
+      <div class="principle rv">
+        <svg class="ic" viewBox="0 0 40 40" fill="none" stroke="#ff6a88" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 5l12 5v9c0 8-5.4 13.4-12 16-6.6-2.6-12-8-12-16v-9z"/><path d="M15 20l4 4 7-8"/></svg>
+        <h3>Your database decides.</h3>
+        <p>What you can run depends only on the database identity behind the connection. Want read-only? Connect with a read-only user.</p>
+      </div>
+      <div class="principle rv">
+        <svg class="ic" viewBox="0 0 40 40" fill="none" stroke="#4fd879" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="28" height="22" rx="4"/><path d="M12 17l4 3-4 3M19 24h8"/></svg>
+        <h3>Built-in import and export.</h3>
+        <p>Never shells out to mysqldump, pg_dump, mongodump, or redis-cli. Exports stream straight to your browser’s download manager — no server memory or disk.</p>
+      </div>
+    </div>
+    <p class="note center rv">dbjack has no login of its own. Who can reach it is up to you — put it behind a reverse proxy or your app’s middleware whenever anyone else can.</p>
+  </div>
+</section>
+
+<!-- ======================= Compare ======================= -->
+<section id="compare">
+  <div class="wrap">
+    <div class="center">
+      <h2 class="h-l rv">Where it fits.</h2>
+      <p class="lead rv" style="margin-top:20px">Lighter than an IDE. Broader than a single-engine admin. Easier to deploy than all of them.</p>
+    </div>
+    <div class="compare rv">
+      <div class="cmp"><div class="vs">Compared with</div><h3>DataGrip</h3><ul><li>Web access</li><li>Single-binary deployment</li><li>Embedding and deep links</li><li class="minus">No refactoring, VCS, debugging, or ER design</li></ul></div>
+      <div class="cmp"><div class="vs">Compared with</div><h3>phpMyAdmin</h3><ul><li>Eight engines, not one</li><li>Less UI, more keyboard</li><li>Streaming import and export</li></ul></div>
+      <div class="cmp"><div class="vs">Compared with</div><h3>Django Admin</h3><ul><li>No framework or ORM lock-in</li><li>No model registration code</li><li>Connects to any data store directly</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Specs ======================= -->
+<section id="specs" style="background:var(--bg-2)">
+  <div class="wrap">
+    <h2 class="h-l rv">Tech Specs</h2>
+    <div class="specs rv">
+      <div class="spec"><h3>Engines</h3><ul>
+        <li><strong>MySQL</strong> 5.7+ · <strong>MariaDB</strong> 10.3+</li>
+        <li><strong>PostgreSQL</strong> 12+</li>
+        <li><strong>SQLite</strong> bundled with the pure Go driver</li>
+        <li><strong>MongoDB</strong> 4.4+ · standalone, replica set, sharded cluster</li>
+        <li><strong>Redis</strong> 5+ (ACL requires 6+) · standalone or cluster</li>
+      </ul></div>
+      <div class="spec"><h3>Platforms</h3><ul>
+        <li>Linux, macOS, Windows · amd64 and arm64</li>
+        <li>Docker image <code>ghcr.io/awesomedog/dbjack</code></li>
+        <li>Go library: <code>github.com/AwesomeDog/dbjack</code></li>
+        <li>Any modern browser</li>
+      </ul></div>
+      <div class="spec"><h3>Formats</h3><ul>
+        <li>SQL · structure, data, or both; multi-row INSERT</li>
+        <li>CSV · separator, quotes, header, BOM; PG via COPY</li>
+        <li>JSON / ndjson</li>
+        <li>Redis command files</li>
+        <li>gzip for one object, zip for many</li>
+      </ul></div>
+      <div class="spec"><h3>Configuration</h3><ul>
+        <li>Three settings: <code>listen</code>, <code>base_path</code>, data sources</li>
+        <li>YAML file, command line, or <code>DBJACK_*</code> environment variables</li>
+        <li>Default address <code>127.0.0.1:1618</code></li>
+        <li>Native URIs: <code>mysql</code> · <code>postgres</code> · <code>file</code> · <code>mongodb</code> · <code>redis</code></li>
+      </ul></div>
+      <div class="spec"><h3>Interface</h3><ul>
+        <li>Database Explorer, Query Console, Data Editor, DDL</li>
+        <li>Services and Terminal tool windows</li>
+        <li>Light and Darcula themes</li>
+      </ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- ======================= Final CTA / Install ======================= -->
+<section class="final" id="get">
+  <div class="wrap">
+    <h2 class="h-xl rv"><span class="grad-2">Point it at a database.</span><br><span class="grad">That’s the setup.</span></h2>
+    <p class="lead rv" style="margin-top:20px">One static binary, six platform builds. Install with a package manager, or grab the binary directly.</p>
+
+    <div class="tabs rv" role="tablist" aria-label="Install method">
+      <button role="tab" aria-selected="true" data-p="i-mac">macOS</button>
+      <button role="tab" aria-selected="false" data-p="i-win">Windows</button>
+      <button role="tab" aria-selected="false" data-p="i-linux">Linux</button>
+      <button role="tab" aria-selected="false" data-p="i-docker">Docker</button>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="panel on" id="i-mac" role="tabpanel">
+      <div>
+        <h3>Homebrew.</h3>
+        <p>One line on Apple Silicon or Intel. The binary is pure Go, so there is nothing else to install.</p>
+      </div>
+      <div class="code"><div class="bar"><span>Terminal</span><button class="copy">Copy</button></div><pre>brew install AwesomeDog/tap/dbjack
+dbjack --version</pre></div>
+    </div>
+
+    <div class="panel" id="i-win" role="tabpanel">
+      <div>
+        <h3>winget.</h3>
+        <p>Windows 10 and 11 with App Installer. The package covers both x64 and arm64.</p>
+      </div>
+      <div class="code"><div class="bar"><span>PowerShell</span><button class="copy">Copy</button></div><pre>winget install AwesomeDog.dbjack
+dbjack --version</pre></div>
+    </div>
+
+    <div class="panel" id="i-linux" role="tabpanel">
+      <div>
+        <h3>npm.</h3>
+        <p>Works on Linux x64 and arm64, and anywhere Node.js is installed; the launcher puts dbjack on your PATH.</p>
+      </div>
+      <div class="code"><div class="bar"><span>Terminal</span><button class="copy">Copy</button></div><pre>npm install -g @awesomedog/dbjack
+dbjack --version</pre></div>
+    </div>
+
+    <div class="panel" id="i-docker" role="tabpanel">
+      <div>
+        <h3>Docker.</h3>
+        <p>A multi-arch image with no baked-in settings. Put a reverse proxy in front of it before anyone else can reach it.</p>
+      </div>
+      <div class="code"><div class="bar"><span>Docker</span><button class="copy">Copy</button></div><pre>docker run -p 1618:1618 -e DBJACK_LISTEN=0.0.0.0:1618 \
+  ghcr.io/awesomedog/dbjack <span class="s">"postgres://user:pass@host:5432/app"</span></pre></div>
+    </div>
+  </div>
+
+  <div class="wrap">
+    <div class="ctas rv" style="margin-top:56px">
+      <a class="btn" href="https://github.com/AwesomeDog/dbjack/releases">Download</a>
+      <a class="more" href="https://github.com/AwesomeDog/dbjack">View on GitHub</a>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <div class="wrap">
+    <span>dbjack — a single-binary web database console.</span>
+    <span><a href="https://github.com/AwesomeDog/dbjack">GitHub</a> · <a href="https://github.com/AwesomeDog/dbjack/releases">Releases</a></span>
+  </div>
+</footer>
+
+<script>
+  // Reveal on scroll
+  const io = new IntersectionObserver((es) => es.forEach((e) => {
+    if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+  }), { threshold: 0.12, rootMargin: "0px 0px -40px 0px" });
+  document.querySelectorAll(".rv").forEach((el) => io.observe(el));
+
+  // Tabs, scoped to their own section (Deploy, Install)
+  document.querySelectorAll(".tabs").forEach((tabs) => {
+    const panels = tabs.closest("section").querySelectorAll(".panel");
+    tabs.querySelectorAll("button").forEach((b) => b.addEventListener("click", () => {
+      tabs.querySelectorAll("button").forEach((x) => x.setAttribute("aria-selected", x === b));
+      panels.forEach((p) => p.classList.toggle("on", p.id === b.dataset.p));
+    }));
+  });
+
+  // Copy buttons
+  document.querySelectorAll(".code .copy").forEach((b) => b.addEventListener("click", async () => {
+    await navigator.clipboard.writeText(b.closest(".code").querySelector("pre").innerText);
+    b.textContent = "Copied";
+    setTimeout(() => (b.textContent = "Copy"), 1500);
+  }));
+</script>
+</body>
+</html>

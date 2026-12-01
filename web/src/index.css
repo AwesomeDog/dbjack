@@ -1,0 +1,79 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f7f8fa;
+  --panel: #ffffff;
+  --editor: #ffffff;
+  --border: #ebecf0;
+  --fg: #1e1f22;
+  --muted: #818594;
+  --hover: #dfe1e5;
+  --selected: #d5e1ff;
+  --accent: #3574f0;
+  --accent-fg: #ffffff;
+  --added: #e6f4e6;
+  --modified: #e3edff;
+  --deleted: #fde8e8;
+  --danger: #d13b3b;
+  --ok: #3c8c3c;
+  --kw: #0033b3;
+}
+.dark {
+  --bg: #2b2d30;
+  --panel: #2b2d30;
+  --editor: #1e1f22;
+  --border: #1e1f22;
+  --fg: #dfe1e5;
+  --muted: #868a91;
+  --hover: #393b40;
+  --selected: #2e436e;
+  --accent: #3574f0;
+  --accent-fg: #ffffff;
+  --added: #294436;
+  --modified: #25324d;
+  --deleted: #4d2c2c;
+  --danger: #f75464;
+  --ok: #5fb865;
+  --kw: #cf8e6d;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-panel: var(--panel);
+  --color-editor: var(--editor);
+  --color-line: var(--border);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-hover: var(--hover);
+  --color-selected: var(--selected);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-added: var(--added);
+  --color-modified: var(--modified);
+  --color-deleted: var(--deleted);
+  --color-danger: var(--danger);
+  --color-ok: var(--ok);
+  --color-kw: var(--kw);
+  --font-sans: Inter, -apple-system, "Segoe UI", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+}
+
+html, body, #root { height: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: var(--font-sans);
+  font-size: 13px;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+* { scrollbar-width: thin; scrollbar-color: var(--hover) transparent; }
+input, select, textarea { font: inherit; }
+
+.cm-editor { height: 100%; background: transparent !important; font-size: 13px; }
+.cm-editor.cm-focused { outline: none; }
+.cm-scroller { font-family: var(--font-mono) !important; }
+.cm-gutters { background: transparent !important; border-right: 1px solid var(--border) !important; }

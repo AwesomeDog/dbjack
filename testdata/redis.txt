@@ -1,0 +1,22 @@
+FLUSHALL
+SET greeting "hello world"
+SET config:feature_flags "{\"newCheckout\":true,\"darkLaunch\":false}"
+SET counter:visits 184223
+SET lock:order:991 worker-3 EX 600
+SET binary "\x00\x01\x02\xff"
+HSET user:1:profile name Ada email user1@example.com plan pro locale en-GB
+HSET user:2:profile name Grace email user2@example.com plan free
+RPUSH queue:emails welcome:1 welcome:2 reset:3 digest:4 digest:5
+SADD tags go react redis postgres mongodb sqlite
+ZADD leaderboard:weekly 9800 ada 9069 grace 8338 linus 7607 alan 6876 margaret
+XADD stream:orders * orderId 1 status paid
+XADD stream:orders * orderId 2 status shipped
+XADD stream:orders * orderId 3 status pending
+EVAL "for i = 1, 2000 do redis.call('SET', 'session:' .. i, '{\"userId\":' .. i .. '}', 'EX', 3600 + i) end return 2000" 0
+EVAL "for i = 1, 500 do redis.call('HSET', 'cache:product:' .. i, 'sku', 'SKU-' .. (10000 + i), 'price', i * 1.37, 'stock', i % 50) end return 500" 0
+EVAL "for i = 1, 3000 do redis.call('ZADD', 'scores:big', i, 'member:' .. i) end return 3000" 0
+EVAL "for i = 1, 1500 do redis.call('RPUSH', 'queue:big', 'job-' .. i) end return 1500" 0
+EVAL "redis.call('SET', 'big:value', string.rep('A very long value. ', 8000)) return 1" 0
+SELECT 1
+SET other:db "keys in db1"
+HSET other:hash a 1 b 2
