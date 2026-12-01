@@ -236,6 +236,9 @@ go build -o dbjack ./cmd/dbjack
 docker compose up -d
 go run ./cmd/dbjack --config testdata/dbjack.yaml
 docker compose down
+
+# Release: bump version & trigger CI
+v=v1.2.3 && git tag -a "$v" -m "Release $v" && git push origin "$v"
 ```
 
 `compose.yaml` starts MySQL, PostgreSQL, SQLite, MongoDB, Redis, SQL Server, Oracle and Elasticsearch with seeded sample data; `testdata/dbjack.yaml` points dbjack at all of them.
