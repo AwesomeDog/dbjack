@@ -246,7 +246,7 @@ v=v1.2.3 && git tag -a "$v" -m "Release $v" && git push origin "$v"
 ## Documentation
 
 - [Product requirements and full specification](docs/specs/prd.md) — the canonical reference, including the engine capability matrix, configuration lookup order, deep-link format and embedding examples
-- [Landing page source](docs/index.html)
+- [Landing page](https://awesomedog.github.io/dbjack/) ([source](docs/index.html))
 - [Releases and downloads](https://github.com/AwesomeDog/dbjack/releases)
 
 dbjack — a single-binary web database console for eight engines. Point it at a database; that's the setup.
