@@ -1,0 +1,39 @@
+name: Publish to npm
+
+# Fires when a GitHub Release goes from draft to published, so npm never carries
+# a version that is still a draft here. workflow_dispatch republishes an already
+# published release (the on: release event does not fire retroactively).
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag to publish, e.g. v0.1.1'
+        required: true
+        type: string
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      - name: Publish
+        env:
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+          # Only so `gh attestation verify` isn't rate limited as an anonymous caller.
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          npm --version
+          node npm/build.mjs --version "${TAG#v}" --publish

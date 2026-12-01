@@ -140,3 +140,7 @@ dist
 
 # Written by compose.yaml (sqlite-seed)
 testdata/app.db
+
+# Assembled by npm/build.mjs: the binaries come from a release, never committed
+npm/assets/
+npm/dist/

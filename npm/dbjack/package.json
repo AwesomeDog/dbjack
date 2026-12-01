@@ -1,0 +1,27 @@
+{
+  "name": "@awesomedog/dbjack",
+  "version": "0.0.0-placeholder",
+  "description": "A single-binary web database console for eight SQL and NoSQL engines.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/AwesomeDog/dbjack.git"
+  },
+  "homepage": "https://github.com/AwesomeDog/dbjack",
+  "keywords": ["database", "sql", "gui", "console", "cli"],
+  "bin": {
+    "dbjack": "bin/dbjack.js"
+  },
+  "files": ["bin", "docs"],
+  "engines": {
+    "node": ">=18"
+  },
+  "optionalDependencies": {
+    "@awesomedog/dbjack-darwin-arm64": "0.0.0-placeholder",
+    "@awesomedog/dbjack-darwin-x64": "0.0.0-placeholder",
+    "@awesomedog/dbjack-linux-arm64": "0.0.0-placeholder",
+    "@awesomedog/dbjack-linux-x64": "0.0.0-placeholder",
+    "@awesomedog/dbjack-win32-arm64": "0.0.0-placeholder",
+    "@awesomedog/dbjack-win32-x64": "0.0.0-placeholder"
+  }
+}
