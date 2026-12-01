@@ -14,9 +14,9 @@ import { fileURLToPath } from "node:url";
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const OUT_SVG = resolve(ROOT, "docs/img/social-preview.svg");
 const OUT_PNG = resolve(ROOT, "docs/img/social-preview.png");
-const ICON = resolve(ROOT, "docs/specs/icon.svg");
+const ICON = resolve(ROOT, "web/public/icon.svg");
 
-// The mark is docs/specs/icon.svg inlined verbatim — single source of truth, so
+// The mark is web/public/icon.svg inlined verbatim — single source of truth, so
 // the card can never drift from the icon. Strip the outer <svg> wrapper and the
 // comments; what is left is <defs> plus the shapes on the icon's own 256-unit
 // grid. Its rounded tile is opaque and fills the grid, so there is no ink inset
@@ -33,7 +33,7 @@ const W = 1280;
 const H = 640;
 const PAD = 88;
 
-// Taken from docs/specs/icon.svg, not the landing page: the inlined mark must
+// Taken from web/public/icon.svg, not the landing page: the inlined mark must
 // sit in the same purple / indigo / sky family as the card around it.
 const C = {
   bg0: "#070713",
@@ -136,7 +136,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.
   <ellipse cx="1150" cy="70" rx="430" ry="300" fill="url(#sp-glowA)"/>
   <ellipse cx="120" cy="620" rx="360" ry="260" fill="url(#sp-glowB)"/>
 
-  <!-- mark: docs/specs/icon.svg (256-unit grid, scaled) -->
+  <!-- mark: web/public/icon.svg (256-unit grid, scaled) -->
   <g transform="translate(${markX} ${markY}) scale(${MARK.size / ICON_UNITS})">
 ${MARK_SVG.replace(/^/gm, "    ")}
   </g>
