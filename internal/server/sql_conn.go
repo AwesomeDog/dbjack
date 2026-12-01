@@ -109,6 +109,9 @@ func (d *dataSource) pool(ctx context.Context, db string) (*sql.DB, error) {
 	case "elasticsearch":
 		p = sql.OpenDB(esConnector{d})
 	}
+	if p == nil { // a Redis / Mongo source hit a SQL-only endpoint
+		return nil, fmt.Errorf("%s has no SQL connection pool", d.Engine)
+	}
 	p.SetConnMaxIdleTime(5 * time.Minute)
 	d.pools[db] = p
 	return p, nil

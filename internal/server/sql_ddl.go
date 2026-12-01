@@ -64,7 +64,7 @@ func (d *dataSource) ddl(ctx context.Context, ns []string, kind, name string, sc
 		k := map[string]string{"table": "TABLE", "view": "VIEW", "trigger": "TRIGGER", "event": "EVENT"}[kind]
 		if kind == "routine" {
 			var typ string
-			if err := p.QueryRowContext(ctx, "SELECT ROUTINE_TYPE FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = ? AND ROUTINE_NAME = ?", ns[0], name).Scan(&typ); err != nil {
+			if err := p.QueryRowContext(ctx, "SELECT ROUTINE_TYPE FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA = ? AND ROUTINE_NAME = ?", nsAt(ns, 0), name).Scan(&typ); err != nil {
 				return "", err
 			}
 			k = typ
@@ -72,7 +72,7 @@ func (d *dataSource) ddl(ctx context.Context, ns []string, kind, name string, sc
 		if k == "" {
 			return "", fmt.Errorf("no DDL for %s", kind)
 		}
-		s, err := mysqlShowCreate(ctx, p, k, ns[0], name)
+		s, err := mysqlShowCreate(ctx, p, k, nsAt(ns, 0), name)
 		if err != nil {
 			return "", err
 		}
@@ -94,21 +94,21 @@ func (d *dataSource) ddl(ctx context.Context, ns []string, kind, name string, sc
 		}
 		return b.String(), nil
 	case "sqlserver":
-		target := ns[1]
+		target := nsAt(ns, 1)
 		if schemaOverride != nil {
 			target = *schemaOverride
 		}
 		return mssqlDDL(ctx, p, ns, target, kind, name)
 	case "oracle":
-		target := ns[0]
+		target := nsAt(ns, 0)
 		if schemaOverride != nil {
 			target = *schemaOverride
 		}
-		return oraDDL(ctx, p, ns[0], target, kind, name)
+		return oraDDL(ctx, p, nsAt(ns, 0), target, kind, name)
 	case "elasticsearch":
 		return d.esDDL(ctx, name)
 	default:
-		schema := ns[1]
+		schema := nsAt(ns, 1)
 		target := schema
 		if schemaOverride != nil {
 			target = *schemaOverride

@@ -77,7 +77,7 @@ func (d *dataSource) redisKeys(ctx context.Context, c redis.Cmdable, patterns []
 func (d *dataSource) exportRedis(ctx context.Context, w io.Writer, spec exportSpec, patterns []string) error {
 	db := 0
 	if len(spec.NS) > 0 {
-		db, _ = strconv.Atoi(spec.NS[0])
+		db, _ = strconv.Atoi(nsAt(spec.NS, 0))
 	}
 	bw := bufio.NewWriter(w)
 	defer bw.Flush()

@@ -106,10 +106,10 @@ func copySQL(ctx context.Context, src, dst *dataSource, spec copySpec, progress 
 			var ddl string
 			switch src.Engine {
 			case "postgres", "sqlserver":
-				target := spec.TargetNS[1]
+				target := nsAt(spec.TargetNS, 1)
 				ddl, err = src.ddl(ctx, spec.NS, "table", obj, &target)
 			case "oracle":
-				target := spec.TargetNS[0]
+				target := nsAt(spec.TargetNS, 0)
 				ddl, err = src.ddl(ctx, spec.NS, "table", obj, &target)
 			default:
 				ddl, err = src.ddl(ctx, spec.NS, "table", obj, nil)
@@ -269,9 +269,9 @@ func copyMongo(ctx context.Context, src, dst *dataSource, spec copySpec, progres
 		return err
 	}
 	for _, obj := range spec.Objects {
-		from := sc.Database(spec.NS[0]).Collection(obj)
-		to := dc.Database(spec.TargetNS[0]).Collection(obj)
-		dc.Database(spec.TargetNS[0]).CreateCollection(ctx, obj)
+		from := sc.Database(nsAt(spec.NS, 0)).Collection(obj)
+		to := dc.Database(nsAt(spec.TargetNS, 0)).Collection(obj)
+		dc.Database(nsAt(spec.TargetNS, 0)).CreateCollection(ctx, obj)
 		if specs, err := from.Indexes().ListSpecifications(ctx); err == nil {
 			for _, is := range specs {
 				if is.Name == "_id_" {
@@ -327,8 +327,8 @@ func copyMongo(ctx context.Context, src, dst *dataSource, spec copySpec, progres
 }
 
 func copyRedis(ctx context.Context, src, dst *dataSource, spec copySpec, progress func(map[string]any)) error {
-	sdb, _ := strconv.Atoi(spec.NS[0])
-	ddb, _ := strconv.Atoi(spec.TargetNS[0])
+	sdb, _ := strconv.Atoi(nsAt(spec.NS, 0))
+	ddb, _ := strconv.Atoi(nsAt(spec.TargetNS, 0))
 	var n int64
 	return src.withDB(ctx, sdb, func(sc redis.Cmdable) error {
 		return dst.withDB(ctx, ddb, func(dc redis.Cmdable) error {

@@ -172,10 +172,10 @@ func (d *dataSource) sqlChildren(ctx context.Context, req nodeReq) ([]node, erro
 			if err != nil {
 				return nil, err
 			}
-			return mssqlSchemas(ctx, p, req.NS[0])
+			return mssqlSchemas(ctx, p, nsAt(req.NS, 0))
 		}
 		if d.Engine == "postgres" {
-			p, err := d.pool(ctx, req.NS[0])
+			p, err := d.pool(ctx, nsAt(req.NS, 0))
 			if err != nil {
 				return nil, err
 			}
@@ -185,7 +185,7 @@ func (d *dataSource) sqlChildren(ctx context.Context, req nodeReq) ([]node, erro
 			}
 			var out []node
 			for _, r := range rows {
-				out = append(out, node{Kind: "schema", Name: r[0], NS: []string{req.NS[0], r[0]}})
+				out = append(out, node{Kind: "schema", Name: r[0], NS: []string{nsAt(req.NS, 0), r[0]}})
 			}
 			return out, nil
 		}
@@ -268,7 +268,7 @@ func (d *dataSource) sqlObjects(ctx context.Context, ns []string) ([]node, error
 	case "elasticsearch":
 		return esObjects(ctx, d, p, ns)
 	case "mysql":
-		db := ns[0]
+		db := nsAt(ns, 0)
 		rows, err := queryStrings(ctx, p, "SELECT TABLE_NAME, TABLE_TYPE, TABLE_ROWS, COALESCE(DATA_LENGTH,0)+COALESCE(INDEX_LENGTH,0), TABLE_COMMENT FROM information_schema.TABLES WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME", db)
 		if err != nil {
 			return nil, err
@@ -301,7 +301,7 @@ func (d *dataSource) sqlObjects(ctx context.Context, ns []string) ([]node, error
 		}
 		return []node{folder("tables", ns, "", tables), folder("views", ns, "", views), folder("routines", ns, "", routines), folder("triggers", ns, "", triggers), folder("events", ns, "", events)}, nil
 	case "postgres":
-		schema := ns[1]
+		schema := nsAt(ns, 1)
 		rows, err := queryStrings(ctx, p, `SELECT c.relname, c.relkind::text, c.reltuples::bigint, pg_total_relation_size(c.oid), coalesce(obj_description(c.oid, 'pg_class'), '')
 			FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 			WHERE n.nspname = $1 AND c.relkind IN ('r','p','v','m','S','f') AND NOT c.relispartition ORDER BY c.relname`, schema)
@@ -365,8 +365,8 @@ func (d *dataSource) sqlObjects(ctx context.Context, ns []string) ([]node, error
 }
 
 func sqliteSchema(ns []string) string {
-	if len(ns) > 0 && ns[0] != "" && ns[0] != "main" {
-		return quoteIdent("sqlite", ns[0]) + ".sqlite_schema"
+	if len(ns) > 0 && nsAt(ns, 0) != "" && nsAt(ns, 0) != "main" {
+		return quoteIdent("sqlite", nsAt(ns, 0)) + ".sqlite_schema"
 	}
 	return "sqlite_schema"
 }
@@ -391,7 +391,7 @@ func (s *server) handleColumns(w http.ResponseWriter, r *http.Request) {
 	var rows [][]string
 	switch d.Engine {
 	case "mysql":
-		rows, err = queryStrings(ctx, p, "SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME, ORDINAL_POSITION", req.NS[0])
+		rows, err = queryStrings(ctx, p, "SELECT TABLE_NAME, COLUMN_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? ORDER BY TABLE_NAME, ORDINAL_POSITION", nsAt(req.NS, 0))
 	case "sqlserver":
 		rows, err = mssqlColumns(ctx, p, req.NS)
 	case "oracle":
@@ -403,7 +403,7 @@ func (s *server) handleColumns(w http.ResponseWriter, r *http.Request) {
 		}
 	case "postgres":
 		rows, err = queryStrings(ctx, p, `SELECT c.relname, a.attname FROM pg_attribute a JOIN pg_class c ON c.oid = a.attrelid JOIN pg_namespace n ON n.oid = c.relnamespace
-			WHERE n.nspname = $1 AND c.relkind IN ('r','p','v','m','f') AND a.attnum > 0 AND NOT a.attisdropped ORDER BY c.relname, a.attnum`, req.NS[1])
+			WHERE n.nspname = $1 AND c.relkind IN ('r','p','v','m','f') AND a.attnum > 0 AND NOT a.attisdropped ORDER BY c.relname, a.attnum`, nsAt(req.NS, 1))
 	default:
 		rows, err = queryStrings(ctx, p, "SELECT m.name, p.name FROM sqlite_schema m JOIN pragma_table_info(m.name) p WHERE m.type IN ('table','view') AND m.name NOT LIKE 'sqlite_%' ORDER BY m.name, p.cid")
 	}

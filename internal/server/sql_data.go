@@ -512,7 +512,7 @@ func (ss *session) editTarget(ctx context.Context, c *sqlConn, text string, cols
 	object := parts[len(parts)-1]
 	if len(parts) == 2 {
 		if d.Engine == "postgres" || d.Engine == "sqlserver" {
-			ns = []string{ns[0], parts[0]}
+			ns = []string{nsAt(ns, 0), parts[0]}
 		} else {
 			ns = []string{parts[0]}
 		}

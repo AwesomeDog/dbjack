@@ -40,7 +40,7 @@ func (ss *session) mongoData(ctx context.Context, req dataReq) (dataResp, error)
 	}
 	query += fmt.Sprintf(".skip(%d).limit(%d)", req.Page*req.Size, req.Size)
 	var r result
-	op := mongoOp{db: req.NS[0], coll: req.Object, method: "find", args: []any{filter, proj}, sort: sort, skip: int64(req.Page * req.Size), limit: int64(req.Size + 1)}
+	op := mongoOp{db: nsAt(req.NS, 0), coll: req.Object, method: "find", args: []any{filter, proj}, sort: sort, skip: int64(req.Page * req.Size), limit: int64(req.Size + 1)}
 	if d, ok := proj.(bson.D); ok && len(d) == 0 {
 		op.args = []any{filter}
 	}
@@ -66,7 +66,7 @@ func (ss *session) mongoCount(ctx context.Context, req dataReq) (int64, error) {
 	if err != nil {
 		return 0, err
 	}
-	return c.Database(req.NS[0]).Collection(req.Object).CountDocuments(ctx, filter)
+	return c.Database(nsAt(req.NS, 0)).Collection(req.Object).CountDocuments(ctx, filter)
 }
 
 // extValue converts a relaxed extended-JSON value from the browser into BSON.
@@ -87,7 +87,7 @@ func (ss *session) mongoSubmit(ctx context.Context, req submitReq) ([]string, er
 	if err != nil {
 		return nil, err
 	}
-	coll := c.Database(req.NS[0]).Collection(req.Object)
+	coll := c.Database(nsAt(req.NS, 0)).Collection(req.Object)
 	type op struct {
 		preview string
 		run     func() error
@@ -243,7 +243,7 @@ func (d *dataSource) mongoChildren(ctx context.Context, req nodeReq) ([]node, er
 		}
 		return out, nil
 	case "database":
-		db := c.Database(req.NS[0])
+		db := c.Database(nsAt(req.NS, 0))
 		specs, err := db.ListCollectionSpecifications(ctx, bson.D{})
 		if err != nil {
 			return nil, err
@@ -266,7 +266,7 @@ func (d *dataSource) mongoChildren(ctx context.Context, req nodeReq) ([]node, er
 		sortNodes(views)
 		return append(colls, views...), nil
 	case "collection":
-		specs, err := c.Database(req.NS[0]).Collection(req.Object).Indexes().ListSpecifications(ctx)
+		specs, err := c.Database(nsAt(req.NS, 0)).Collection(req.Object).Indexes().ListSpecifications(ctx)
 		if err != nil {
 			return nil, err
 		}

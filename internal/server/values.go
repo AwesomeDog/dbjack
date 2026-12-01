@@ -18,6 +18,14 @@ func orDefault(s, d string) string {
 	return s
 }
 
+// nsAt is ns[i] without panicking: malformed requests may omit namespace parts.
+func nsAt(ns []string, i int) string {
+	if i < len(ns) {
+		return ns[i]
+	}
+	return ""
+}
+
 const maxCell = 64 << 10
 
 const maxSafe = 1<<53 - 1

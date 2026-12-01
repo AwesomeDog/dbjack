@@ -247,7 +247,7 @@ func (d *dataSource) listTables(ctx context.Context, ns []string) ([]string, err
 		if err != nil {
 			return nil, err
 		}
-		names, err := c.Database(ns[0]).ListCollectionNames(ctx, bson.D{{Key: "type", Value: "collection"}})
+		names, err := c.Database(nsAt(ns, 0)).ListCollectionNames(ctx, bson.D{{Key: "type", Value: "collection"}})
 		sort.Strings(names)
 		return names, err
 	}

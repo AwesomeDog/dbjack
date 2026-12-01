@@ -25,14 +25,14 @@ func mssqlSchemas(ctx context.Context, p *sql.DB, db string) ([]node, error) {
 }
 
 func mssqlObjects(ctx context.Context, p *sql.DB, ns []string) ([]node, error) {
-	sys := sysDB(ns[0])
+	sys := sysDB(nsAt(ns, 0))
 	var tables, views, routines, triggers, sequences, types []node
 	rows, err := queryStrings(ctx, p, `SELECT o.name, o.type, ISNULL(r.n, -1), ISNULL(a.bytes, 0), ISNULL(CAST(ep.value AS nvarchar(4000)), '')
 		FROM `+sys+`objects o JOIN `+sys+`schemas s ON s.schema_id = o.schema_id
 		LEFT JOIN (SELECT object_id, SUM(rows) n FROM `+sys+`partitions WHERE index_id IN (0, 1) GROUP BY object_id) r ON r.object_id = o.object_id
 		LEFT JOIN (SELECT p.object_id, SUM(u.total_pages) * 8192 bytes FROM `+sys+`partitions p JOIN `+sys+`allocation_units u ON u.container_id = p.partition_id GROUP BY p.object_id) a ON a.object_id = o.object_id
 		LEFT JOIN `+sys+`extended_properties ep ON ep.class = 1 AND ep.major_id = o.object_id AND ep.minor_id = 0 AND ep.name = 'MS_Description'
-		WHERE s.name = @p1 AND o.is_ms_shipped = 0 AND o.type IN ('U', 'V', 'P', 'FN', 'IF', 'TF', 'PC', 'FS', 'FT', 'SO') ORDER BY o.name`, ns[1])
+		WHERE s.name = @p1 AND o.is_ms_shipped = 0 AND o.type IN ('U', 'V', 'P', 'FN', 'IF', 'TF', 'PC', 'FS', 'FT', 'SO') ORDER BY o.name`, nsAt(ns, 1))
 	if err != nil {
 		return nil, err
 	}
@@ -58,11 +58,11 @@ func mssqlObjects(ctx context.Context, p *sql.DB, ns []string) ([]node, error) {
 			routines = append(routines, n)
 		}
 	}
-	rows, _ = queryStrings(ctx, p, "SELECT t.name, o.name FROM "+sys+"triggers t JOIN "+sys+"objects o ON o.object_id = t.parent_id JOIN "+sys+"schemas s ON s.schema_id = o.schema_id WHERE s.name = @p1 ORDER BY t.name", ns[1])
+	rows, _ = queryStrings(ctx, p, "SELECT t.name, o.name FROM "+sys+"triggers t JOIN "+sys+"objects o ON o.object_id = t.parent_id JOIN "+sys+"schemas s ON s.schema_id = o.schema_id WHERE s.name = @p1 ORDER BY t.name", nsAt(ns, 1))
 	for _, r := range rows {
 		triggers = append(triggers, node{Kind: "trigger", Name: r[0], NS: ns, Object: r[0], Detail: r[1], Leaf: true})
 	}
-	rows, _ = queryStrings(ctx, p, "SELECT t.name FROM "+sys+"types t JOIN "+sys+"schemas s ON s.schema_id = t.schema_id WHERE t.is_user_defined = 1 AND s.name = @p1 ORDER BY t.name", ns[1])
+	rows, _ = queryStrings(ctx, p, "SELECT t.name FROM "+sys+"types t JOIN "+sys+"schemas s ON s.schema_id = t.schema_id WHERE t.is_user_defined = 1 AND s.name = @p1 ORDER BY t.name", nsAt(ns, 1))
 	for _, r := range rows {
 		types = append(types, node{Kind: "type", Name: r[0], NS: ns, Object: r[0], Leaf: true})
 	}
@@ -74,8 +74,8 @@ func mssqlColumns(ctx context.Context, p *sql.DB, ns []string) ([][]string, erro
 	if len(ns) < 2 {
 		return nil, fmt.Errorf("namespace must be database/schema, got %q", ns)
 	}
-	sys := sysDB(ns[0])
-	return queryStrings(ctx, p, "SELECT o.name, c.name FROM "+sys+"columns c JOIN "+sys+"objects o ON o.object_id = c.object_id JOIN "+sys+"schemas s ON s.schema_id = o.schema_id WHERE s.name = @p1 AND o.type IN ('U', 'V') ORDER BY o.name, c.column_id", ns[1])
+	sys := sysDB(nsAt(ns, 0))
+	return queryStrings(ctx, p, "SELECT o.name, c.name FROM "+sys+"columns c JOIN "+sys+"objects o ON o.object_id = c.object_id JOIN "+sys+"schemas s ON s.schema_id = o.schema_id WHERE s.name = @p1 AND o.type IN ('U', 'V') ORDER BY o.name, c.column_id", nsAt(ns, 1))
 }
 
 func mssqlNames(ctx context.Context, p *sql.DB) ([]objName, error) {
@@ -151,8 +151,8 @@ func mssqlObjectID(ctx context.Context, p *sql.DB, db, schema, name string) (int
 }
 
 func mssqlTableInfo(ctx context.Context, p *sql.DB, ns []string, table string, t *tableInfo) error {
-	sys := sysDB(ns[0])
-	id, typ, err := mssqlObjectID(ctx, p, ns[0], ns[1], table)
+	sys := sysDB(nsAt(ns, 0))
+	id, typ, err := mssqlObjectID(ctx, p, nsAt(ns, 0), nsAt(ns, 1), table)
 	if err != nil {
 		return err
 	}
@@ -225,14 +225,14 @@ func mssqlTableInfo(ctx context.Context, p *sql.DB, ns []string, table string, t
 
 // mssqlDDL rebuilds tables from the catalog; modules (views, routines, triggers) come from sys.sql_modules.
 func mssqlDDL(ctx context.Context, p *sql.DB, ns []string, target, kind, name string) (string, error) {
-	sys := sysDB(ns[0])
+	sys := sysDB(nsAt(ns, 0))
 	qi := func(s string) string { return quoteIdent("sqlserver", s) }
 	q := qi(target) + "." + qi(name)
-	id, typ, err := mssqlObjectID(ctx, p, ns[0], ns[1], name)
+	id, typ, err := mssqlObjectID(ctx, p, nsAt(ns, 0), nsAt(ns, 1), name)
 	if kind == "type" {
 		var base, maxLen, prec, scale string
 		var nullable bool
-		err := p.QueryRowContext(ctx, "SELECT TYPE_NAME(t.system_type_id), t.max_length, t.precision, t.scale, t.is_nullable FROM "+sys+"types t JOIN "+sys+"schemas s ON s.schema_id = t.schema_id WHERE s.name = @p1 AND t.name = @p2", ns[1], name).Scan(&base, &maxLen, &prec, &scale, &nullable)
+		err := p.QueryRowContext(ctx, "SELECT TYPE_NAME(t.system_type_id), t.max_length, t.precision, t.scale, t.is_nullable FROM "+sys+"types t JOIN "+sys+"schemas s ON s.schema_id = t.schema_id WHERE s.name = @p1 AND t.name = @p2", nsAt(ns, 1), name).Scan(&base, &maxLen, &prec, &scale, &nullable)
 		if err != nil {
 			return "", err
 		}
@@ -373,7 +373,7 @@ func mssqlDDL(ctx context.Context, p *sql.DB, ns []string, target, kind, name st
 			refs[i] = qi(c)
 		}
 		refSchema := fk.RefSchema
-		if refSchema == ns[1] {
+		if refSchema == nsAt(ns, 1) {
 			refSchema = target
 		}
 		s := "\nALTER TABLE " + q + "\n    ADD CONSTRAINT " + qi(fk.Name) + " FOREIGN KEY (" + strings.Join(cols, ", ") + ") REFERENCES " + qi(refSchema) + "." + qi(fk.RefTable) + " (" + strings.Join(refs, ", ") + ")"

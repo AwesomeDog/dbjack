@@ -71,7 +71,7 @@ func (d *dataSource) exportMongo(ctx context.Context, w io.Writer, spec exportSp
 		}
 		opts.SetProjection(proj)
 	}
-	cur, err := c.Database(spec.NS[0]).Collection(coll).Find(ctx, filter, opts)
+	cur, err := c.Database(nsAt(spec.NS, 0)).Collection(coll).Find(ctx, filter, opts)
 	if err != nil {
 		return err
 	}
@@ -162,7 +162,7 @@ func (d *dataSource) exportMongoQuery(ctx context.Context, w io.Writer, spec exp
 	if err != nil {
 		return err
 	}
-	db := spec.NS[0]
+	db := nsAt(spec.NS, 0)
 	for _, m := range ms {
 		op, err := buildMongoOp(m, db)
 		if err != nil {

@@ -119,9 +119,9 @@ func (d *dataSource) tableInfo(ctx context.Context, ns []string, table string) (
 	t := &tableInfo{Options: map[string]string{}, Columns: []tableColumn{}, Indexes: []tableIndex{}, FKs: []tableFK{}, Checks: []tableCheck{}, Triggers: []tableTrigger{}}
 	switch d.Engine {
 	case "mysql":
-		return t, d.mysqlTableInfo(ctx, p, ns[0], table, t)
+		return t, d.mysqlTableInfo(ctx, p, nsAt(ns, 0), table, t)
 	case "postgres":
-		return t, pgTableInfo(ctx, p, ns[1], table, t)
+		return t, pgTableInfo(ctx, p, nsAt(ns, 1), table, t)
 	case "sqlserver":
 		return t, mssqlTableInfo(ctx, p, ns, table, t)
 	case "oracle":
@@ -279,8 +279,8 @@ func pgTableInfo(ctx context.Context, p *sql.DB, schema, table string, t *tableI
 
 func sqliteTableInfo(ctx context.Context, p *sql.DB, ns []string, table string, t *tableInfo) error {
 	schema := "main"
-	if len(ns) > 0 && ns[0] != "" {
-		schema = ns[0]
+	if len(ns) > 0 && nsAt(ns, 0) != "" {
+		schema = nsAt(ns, 0)
 	}
 	q := func(pragma string) string {
 		return "PRAGMA " + quoteIdent("sqlite", schema) + "." + pragma + "(" + quoteIdent("sqlite", table) + ")"

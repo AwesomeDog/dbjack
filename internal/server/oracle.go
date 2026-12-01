@@ -25,7 +25,7 @@ func oraSchemaNodes(ctx context.Context, p *sql.DB) ([]node, error) {
 }
 
 func oraObjects(ctx context.Context, p *sql.DB, ns []string) ([]node, error) {
-	owner := ns[0]
+	owner := nsAt(ns, 0)
 	var tables, views, matviews, routines, triggers, sequences, types []node
 	rows, err := queryStrings(ctx, p, `SELECT t.table_name, NVL(t.num_rows, -1), NVL(c.comments, '') FROM all_tables t
 		LEFT JOIN all_tab_comments c ON c.owner = t.owner AND c.table_name = t.table_name
@@ -72,7 +72,7 @@ func oraObjects(ctx context.Context, p *sql.DB, ns []string) ([]node, error) {
 }
 
 func oraColumns(ctx context.Context, p *sql.DB, ns []string) ([][]string, error) {
-	return queryStrings(ctx, p, "SELECT table_name, column_name FROM all_tab_columns WHERE owner = :1 AND table_name NOT LIKE 'BIN$%' ORDER BY table_name, column_id", ns[0])
+	return queryStrings(ctx, p, "SELECT table_name, column_name FROM all_tab_columns WHERE owner = :1 AND table_name NOT LIKE 'BIN$%' ORDER BY table_name, column_id", nsAt(ns, 0))
 }
 
 func oraNames(ctx context.Context, p *sql.DB) ([]objName, error) {
@@ -119,7 +119,7 @@ func oraType(typ, length, prec, scale, charLen, charUsed string) string {
 }
 
 func oraTableInfo(ctx context.Context, p *sql.DB, ns []string, table string, t *tableInfo) error {
-	owner := ns[0]
+	owner := nsAt(ns, 0)
 	rows, err := queryStrings(ctx, p, `SELECT object_type FROM all_objects WHERE owner = :1 AND object_name = :2 AND object_type IN ('TABLE', 'VIEW', 'MATERIALIZED VIEW')
 		ORDER BY DECODE(object_type, 'MATERIALIZED VIEW', 0, 1)`, owner, table)
 	if err != nil {

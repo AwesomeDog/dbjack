@@ -142,7 +142,7 @@ func (d *dataSource) importData(ctx context.Context, body io.Reader, spec import
 		if err != nil {
 			return 0, err
 		}
-		coll := c.Database(spec.NS[0]).Collection(spec.Table)
+		coll := c.Database(nsAt(spec.NS, 0)).Collection(spec.Table)
 		var batch []any
 		flush := func() error {
 			if len(batch) == 0 {
@@ -200,7 +200,7 @@ func (d *dataSource) importData(ctx context.Context, body io.Reader, spec import
 	}
 	defer conn.Close()
 	if (d.Engine == "mysql" || d.Engine == "sqlserver") && len(spec.NS) > 0 {
-		if _, err := conn.ExecContext(ctx, "USE "+quoteIdent(d.Engine, spec.NS[0])); err != nil {
+		if _, err := conn.ExecContext(ctx, "USE "+quoteIdent(d.Engine, nsAt(spec.NS, 0))); err != nil {
 			return 0, err
 		}
 	}
