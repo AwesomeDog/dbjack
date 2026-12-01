@@ -20,10 +20,11 @@ jobs:
 
       # The Go binary embeds web/dist, so the frontend must be built before any go build.
       - name: Build frontend
+        working-directory: web
         run: |
           corepack enable
-          pnpm -C web install --frozen-lockfile
-          pnpm -C web build
+          pnpm install --frozen-lockfile
+          pnpm build
 
       - name: Upload frontend
         uses: actions/upload-artifact@v7
