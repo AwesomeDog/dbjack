@@ -208,7 +208,7 @@ function HistoryDialog() {
   );
 }
 
-function StatementDialog({ title, ds, ns, sql, confirmName, note }: Extract<DialogState, { kind: "statement" }>) {
+function StatementDialog({ title, ds, ns, sql, confirmName, note, readOnly }: Extract<DialogState, { kind: "statement" }>) {
   const d = dsById(ds)!;
   const [text, setText] = useState(sql);
   const [typed, setTyped] = useState("");
@@ -227,7 +227,7 @@ function StatementDialog({ title, ds, ns, sql, confirmName, note }: Extract<Dial
           <Button onClick={() => { newConsole(ds, ns, text); closeDialog(); }}>Open in Console</Button>
           <div className="flex-1" />
           <Button onClick={closeDialog}>Cancel</Button>
-          <Button variant={danger ? "danger" : "primary"} disabled={blocked || busy} onClick={async () => { setBusy(true); if (await runOneOff(d, ns, text)) closeDialog(); setBusy(false); }}>Execute</Button>
+          {!readOnly && <Button variant={danger ? "danger" : "primary"} disabled={blocked || busy} onClick={async () => { setBusy(true); if (await runOneOff(d, ns, text)) closeDialog(); setBusy(false); }}>Execute</Button>}
         </>
       }
     >

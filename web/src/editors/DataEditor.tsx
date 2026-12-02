@@ -73,6 +73,8 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
   const columns = flat?.columns ?? data?.columns ?? [];
   const baseRows = flat?.rows ?? data?.rows ?? [];
   const key = mongo ? ["_id"] : data?.key ?? [];
+  const noKey = !mongo && data !== null && !key.length;
+  const editable = !ro && !noKey;
   const rowCount = baseRows.length + pending.added.length;
   const getCell = (r: number, c: number): Cell => {
     const k = `${r}:${c}`;
@@ -83,7 +85,12 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
   const changes = pendingCount(pending);
   const total = exact ?? (data && !data.hasMore ? tab.page * size + baseRows.length : null);
   const lastPage = total !== null ? Math.max(0, Math.ceil(total / size) - 1) : null;
-  const discardOk = async () => !changes || confirmAsk(`Discard ${changes} pending change(s)?`, "Discard");
+  const discardOk = async () => {
+    if (!changes || !(await confirmAsk(`Discard ${changes} pending change(s)?`, "Discard"))) return false;
+    setPending(EMPTY_PENDING);
+    setSelRows([]);
+    return true;
+  };
   const apply = async (patch: Partial<DataTab>) => { if (!(await discardOk())) return; updateTab(tab.id, patch); setExact(null); };
 
   const submit = async (opts: { preview?: boolean; commit?: boolean } = {}) => {
@@ -96,7 +103,7 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
     try {
       const r = await api<{ statements: string[]; txOpen: boolean }>("data/submit", { session, ds: d.id, ns: tab.ns, object: tab.object, tx, ...c, preview: !!opts.preview, commit: !!opts.commit });
       if (opts.preview) {
-        openDialog({ kind: "statement", title: "Preview Pending Changes", ds: d.id, ns: tab.ns, sql: r.statements.join("\n"), note: "Executing these statements here runs them separately; it does not submit the grid." });
+        openDialog({ kind: "statement", title: "Preview Pending Changes", ds: d.id, ns: tab.ns, sql: r.statements.join("\n"), readOnly: true, note: "Review only — Submit runs these changes in the grid. Copy / Open in Console to run or edit them separately." });
         return;
       }
       log(r.statements.map((s) => ({ kind: "stmt" as const, text: `${tab.ns.join(".")}> ${s}` })));
@@ -211,7 +218,8 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
         <Sep />
         <IconButton title="Reload Page" onClick={async () => (await discardOk()) && setReload((x) => x + 1)}><RefreshCw className={loading ? "animate-spin" : ""} /></IconButton>
         <Sep />
-        {!ro && (<>
+        {noKey && <span className="text-[11px] text-muted">no key · read-only</span>}
+        {editable && (<>
         <IconButton title="Add Row" onClick={() => (mongo && mongoView !== "table" ? setDocEdit({ index: null, text: "{\n  \n}" }) : addRow())}><Plus /></IconButton>
         <IconButton title="Clone Row" onClick={() => selRows[0] !== undefined && addRow(selRows[0])} disabled={!selRows.length || !showGrid}><CopyPlus /></IconButton>
         <IconButton title="Delete Rows" onClick={() => deleteRows(selRows)} disabled={!selRows.length || !showGrid}><Minus /></IconButton>
@@ -276,7 +284,7 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
               loadFull={!mongo ? loadFull : undefined}
               rowStatus={(r) => (pending.deleted.includes(r) ? "deleted" : r >= baseRows.length ? "added" : undefined)}
               isModified={(r, c) => `${r}:${c}` in pending.edits}
-              onEdit={ro ? undefined : (r, c, v) => setPending((p) => ({ ...p, edits: { ...p.edits, [`${r}:${c}`]: v } }))}
+              onEdit={editable ? (r, c, v) => setPending((p) => ({ ...p, edits: { ...p.edits, [`${r}:${c}`]: v } })) : undefined}
               sort={sortInfo}
               onSort={sortBy}
               onSelectionChange={setSelRows}
@@ -285,9 +293,9 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
                   <CM.Sep />
                   <CM.Item onSelect={() => filterBy(r, c, "=")}>Filter by {columns[c]?.name} = this value</CM.Item>
                   <CM.Item onSelect={() => filterBy(r, c, "<>")}>Filter by {columns[c]?.name} &lt;&gt; this value</CM.Item>
-                  {!ro && <CM.Sep />}
-                  {!ro && <CM.Item onSelect={() => addRow()}>Add Row</CM.Item>}
-                  {!ro && (<>
+                  {editable && <CM.Sep />}
+                  {editable && <CM.Item onSelect={() => addRow()}>Add Row</CM.Item>}
+                  {editable && (<>
                   <CM.Item onSelect={() => addRow(r)}>Clone Row</CM.Item>
                   <CM.Item danger onSelect={() => deleteRows(sel.rows)}>Delete {sel.rows.length > 1 ? `${sel.rows.length} Rows` : "Row"}</CM.Item>
                   <CM.Item onSelect={() => revert(false)} disabled={!changes}>Revert Selected</CM.Item>
@@ -327,7 +335,7 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
                     className={cn("font-mono text-[12px]", `${recordRow}:${c}` in pending.edits && "bg-modified")}
                     value={v === null ? "" : cellText(v)}
                     placeholder="<null>"
-                    readOnly={isObj(v) && ("$bin" in v || "$trunc" in v)}
+                    readOnly={!editable || (isObj(v) && ("$bin" in v || "$trunc" in v))}
                     onChange={(ev) => { const val = ev.target.value; setPending((p) => ({ ...p, edits: { ...p.edits, [`${recordRow}:${c}`]: typeof v === "number" && val !== "" && !isNaN(Number(val)) ? Number(val) : val } })); }}
                   />
                 </label>

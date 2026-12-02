@@ -74,7 +74,7 @@ export type Dialog =
   | { kind: "datasources"; ds?: string }
   | { kind: "settings" }
   | { kind: "history" }
-  | { kind: "statement"; title: string; ds: string; ns: string[]; sql: string; confirmName?: string; note?: string }
+  | { kind: "statement"; title: string; ds: string; ns: string[]; sql: string; confirmName?: string; note?: string; readOnly?: boolean }
   | { kind: "modify"; ds: string; ns: string[]; table?: string }
   | { kind: "database"; ds: string; ns: string[]; target: "database" | "schema" | "collection"; name?: string }
   | ExportDialog

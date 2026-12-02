@@ -205,7 +205,7 @@ function ResultView({ r, tabId, ds, onPatch }: { r: ResultTab; tabId: string; ds
     try {
       const res = await api<{ statements: string[]; txOpen: boolean }>("data/submit", { session, ds, ns: r.edit.ns, object: r.edit.object, tx: tabTx, ...c, preview: !!opts.preview, commit: !!opts.commit });
       if (opts.preview) {
-        openDialog({ kind: "statement", title: "Preview Pending Changes", ds, ns: r.edit.ns, sql: res.statements.join("\n"), note: "Executing these statements here runs them separately; it does not submit the grid." });
+        openDialog({ kind: "statement", title: "Preview Pending Changes", ds, ns: r.edit.ns, sql: res.statements.join("\n"), readOnly: true, note: "Review only — Submit runs these changes in the grid. Copy / Open in Console to run or edit them separately." });
         return;
       }
       log(res.statements.map((s) => ({ kind: "stmt" as const, text: `${r.edit!.ns.join(".")}> ${s}` })));

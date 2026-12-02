@@ -24,7 +24,10 @@ export function buildChanges(columns: Column[], key: string[], base: Cell[][], p
     if (r < base.length && !p.deleted.includes(r)) (byRow[r] ??= {})[columns[c].name] = v;
   }
   const inserts = p.added
-    .map((row, i) => (p.deleted.includes(base.length + i) ? null : Object.fromEntries(columns.map((c, ci) => [c.name, p.edits[`${base.length + i}:${ci}`] ?? row[ci]]).filter(([, v]) => v !== undefined))))
+    .map((row, i) => (p.deleted.includes(base.length + i) ? null : Object.fromEntries(columns.map((c, ci) => {
+      const k = `${base.length + i}:${ci}`;
+      return [c.name, k in p.edits ? p.edits[k] : row[ci]];
+    }).filter(([, v]) => v !== undefined))))
     .filter(Boolean);
   return {
     updates: Object.entries(byRow).map(([r, set]) => ({ key: keyOf(Number(r)), set })),
