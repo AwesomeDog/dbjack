@@ -225,7 +225,7 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
           <>
             <Sep />
             <span className="text-muted">Tx:</span>
-            <Select value={tx} onChange={(ev) => updateTab(tab.id, { tx: ev.target.value as "auto" | "manual" })}>
+            <Select value={tx} onChange={(ev) => txOpen ? setStatus("Commit or Rollback before changing Tx mode") : updateTab(tab.id, { tx: ev.target.value as "auto" | "manual" })}>
               <option value="auto">Auto</option>
               <option value="manual">Manual</option>
             </Select>

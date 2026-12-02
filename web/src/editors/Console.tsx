@@ -301,7 +301,7 @@ export function ConsoleEditor({ tab, d }: { tab: ConsoleTab; d: DataSource }) {
           <>
             <Sep />
             <span className="text-muted">Tx:</span>
-            <Select value={tab.tx} onChange={(ev) => updateTab(tab.id, { tx: ev.target.value as "auto" | "manual" })} disabled={running}>
+            <Select value={tab.tx} onChange={(ev) => txOpen ? setStatus("Commit or Rollback before changing Tx mode") : updateTab(tab.id, { tx: ev.target.value as "auto" | "manual" })} disabled={running}>
               <option value="auto">Auto</option>
               <option value="manual">Manual</option>
             </Select>

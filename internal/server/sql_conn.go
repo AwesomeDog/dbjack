@@ -339,6 +339,10 @@ func (ss *session) applyTx(ctx context.Context, c *sqlConn, mode string) error {
 	if c.mode == mode || ss.ds.Engine == "elasticsearch" {
 		return nil
 	}
+	// Changing the mode must not end an open transaction implicitly (e.g. MySQL SET autocommit = 1).
+	if c.inTx {
+		return errors.New("transaction open: commit or rollback before changing Tx mode")
+	}
 	switch {
 	case ss.ds.Engine == "mysql":
 		v := map[string]string{"auto": "1", "manual": "0"}[mode]
