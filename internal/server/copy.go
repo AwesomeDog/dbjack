@@ -42,6 +42,16 @@ func (s *server) handleCopy(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, errors.New("Copy Table to requires data sources of the same engine"))
 		return
 	}
+	nsID := func(ns []string) string {
+		if src.Engine == "sqlite" && (len(ns) == 0 || nsAt(ns, 0) == "main") {
+			return "main"
+		}
+		return strings.Join(ns, "/")
+	}
+	if spec.DS == spec.Target && nsID(spec.NS) == nsID(spec.TargetNS) {
+		writeErr(w, errors.New("Copy Table to requires a different namespace or data source"))
+		return
+	}
 	w.Header().Set("Content-Type", "application/x-ndjson")
 	flusher, _ := w.(http.Flusher)
 	enc := json.NewEncoder(w)

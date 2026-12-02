@@ -21,6 +21,7 @@ export function CopyTableDialog({ ds, ns, objects }: Extract<DialogState, { kind
           opts = [];
           for (const db of top) opts.push(...(await api<TreeNode[]>("meta/children", { ds: to, kind: "database", ns: db.ns })).map((s) => s.ns));
         }
+        if (to === ds) opts = opts.filter((o) => o.join("/") !== ns.join("/"));
         setNsOpts(opts);
         setToNs((opts.find((o) => o.join("/") === ns.join("/")) ?? opts[0] ?? []).join("/"));
       } catch (err) {
@@ -81,11 +82,11 @@ export function CopyTableDialog({ ds, ns, objects }: Extract<DialogState, { kind
         {objects.map((o) => (
           <div key={o} className="flex h-7 items-center gap-3 border-b border-line px-2 last:border-0">
             <span className="font-mono">{o}</span><span className="text-muted">→</span><span className="font-mono">{toNs.replace("/", ".")}{d.engine === "redis" ? "" : "." + o}</span>
-            <span className="ml-auto text-[12px] text-muted">{d.engine === "redis" ? "DUMP / RESTORE (replace)" : "create if missing, then copy rows"}</span>
+            <span className="ml-auto text-[12px] text-muted">{d.engine === "redis" ? "DUMP / RESTORE (replace)" : "create if missing, otherwise append rows (conflicts abort the copy)"}</span>
           </div>
         ))}
       </div>
-      {targets.length < 2 && <div className="mt-3 text-[12px] text-muted">Only data sources of the same engine are valid targets; copying within this data source is possible to another namespace.</div>}
+      {targets.length < 2 && <div className="mt-3 text-[12px] text-muted">Only data sources of the same engine are valid targets; the source namespace is excluded to avoid copying an object onto itself.</div>}
     </Modal>
   );
 }
