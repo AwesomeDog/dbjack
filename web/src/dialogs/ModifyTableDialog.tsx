@@ -81,7 +81,17 @@ function genTableSQL(e: Engine, ns: string[], table: string | undefined, name: s
   const fkKey = (f: Fk) => [f.name, f.columns, f.refTable, f.refColumns, f.onDelete, f.onUpdate].join("|");
   const origFks: Fk[] = orig.fks.map((f, i) => ({ name: f.name, columns: f.columns.join(", "), refTable: f.refTable, refColumns: f.refColumns.join(", "), onDelete: f.onDelete ?? "", onUpdate: f.onUpdate ?? "", orig: i }));
   if (e === "sqlite") {
-    const needsRebuild = cols.some(changed) || pkChanged || origFks.some((o) => { const n = fks.find((x) => x.orig === o.orig); return !n || fkKey(n) !== fkKey(o); }) || fks.some((f) => f.orig === undefined) || !same(cks.map((c) => [c.name, c.expr]), orig.checks.map((c) => [c.name, c.expr]));
+    const fkChanged = origFks.some((o) => { const n = fks.find((x) => x.orig === o.orig); return !n || fkKey(n) !== fkKey(o); }) || fks.some((f) => f.orig === undefined);
+    const ckChanged = !same(cks.map((c) => [c.name, c.expr]), orig.checks.map((c) => [c.name, c.expr]));
+    // SQLite 3.53+ can set/drop NOT NULL in place; a rebuild would lose STRICT, UNIQUE and other table properties.
+    const nullChanges = cols.filter((c) => c.orig !== undefined && c.nullable !== oc[c.orig].nullable);
+    const otherChanged = cols.some((c) => c.orig === undefined || c.name !== oc[c.orig!].name || c.type !== oc[c.orig!].type || (c.default ?? "") !== (oc[c.orig!].default ?? "") || (c.comment ?? "") !== (oc[c.orig!].comment ?? ""))
+      || oc.some((_, i) => !cols.some((c) => c.orig === i))
+      || pkChanged || idxChanged || fkChanged || ckChanged || name !== table;
+    if (nullChanges.length && !otherChanged) {
+      return nullChanges.map((c) => `ALTER TABLE ${t} ALTER COLUMN ${quoteIdent(e, c.name)} ${c.nullable ? "DROP" : "SET"} NOT NULL;`).join("\n") + "\n";
+    }
+    const needsRebuild = cols.some(changed) || pkChanged || fkChanged || ckChanged;
     if (needsRebuild) {
       const tmp = quoteIdent(e, `_${name}_new`);
       const kept = cols.filter((c) => c.orig !== undefined);
