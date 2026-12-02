@@ -42,13 +42,20 @@ func (d *dataSource) redisClient(ctx context.Context) (redis.UniversalClient, er
 	return d.redis, nil
 }
 
+// isCluster reads the flag cached by redisClient; callers must not hold d.mu.
+func (d *dataSource) isCluster() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.cluster
+}
+
 // withDB runs fn on a connection selected to db (cluster: the cluster client, db 0 only).
 func (d *dataSource) withDB(ctx context.Context, db int, fn func(c redis.Cmdable) error) error {
 	cl, err := d.redisClient(ctx)
 	if err != nil {
 		return err
 	}
-	if d.cluster {
+	if d.isCluster() {
 		if db != 0 {
 			return errors.New("Redis Cluster only has db 0")
 		}
@@ -70,7 +77,7 @@ func (d *dataSource) redisChildren(ctx context.Context, req nodeReq) ([]node, er
 	if err != nil {
 		return nil, err
 	}
-	if d.cluster {
+	if d.isCluster() {
 		n, err := cl.DBSize(ctx).Result()
 		if err != nil {
 			return nil, err

@@ -228,7 +228,7 @@ func (d *dataSource) explain(mode, text string) (string, error) {
 		if mode == "plan" {
 			return "EXPLAIN " + text, nil
 		}
-		if d.flavor == "mariadb" {
+		if d.isMariaDB() {
 			return "ANALYZE " + text, nil
 		}
 		return "EXPLAIN ANALYZE " + text, nil

@@ -81,6 +81,7 @@ function TopBar() {
 
 function StatusBar() {
   const status = useStore((s) => s.status);
+  const tasks = useStore((s) => s.tasks);
   const tab = useStore((s) => s.tabs.find((t) => t.id === s.activeId));
   const d = useStore((s) => s.datasources.find((x) => x.id === tab?.ds));
   return (
@@ -91,7 +92,11 @@ function StatusBar() {
           <div className="h-full bg-accent transition-all" style={{ width: `${Math.round(status.progress * 100)}%` }} />
         </div>
       )}
-      {status.onCancel && <button title="Cancel" onClick={status.onCancel} className="rounded hover:bg-hover"><X className="size-3.5" /></button>}
+      {Object.entries(tasks).map(([id, t]) => (
+        <button key={id} title={`Cancel ${t.label}`} onClick={t.onCancel} className="flex max-w-48 shrink-0 items-center gap-1 rounded border border-line px-1.5 hover:bg-hover">
+          <span className="truncate">{t.label}</span><X className="size-3.5" />
+        </button>
+      ))}
       <div className="flex-1" />
       {d && tab && (
         <span className="flex items-center gap-1.5">

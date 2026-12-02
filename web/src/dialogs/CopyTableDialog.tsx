@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { TreeNode } from "../lib";
 import { dbSchemas, api, dsLabel, now } from "../lib";
 import type { Dialog as DialogState } from "../store";
-import { closeDialog, dsById, invalidateTree, log, setStatus, useStore } from "../store";
+import { closeDialog, dsById, endTask, invalidateTree, log, setStatus, startTask, useStore } from "../store";
 import { Button, Modal, Select } from "../components/ui";
 
 export function CopyTableDialog({ ds, ns, objects }: Extract<DialogState, { kind: "copyTable" }>) {
@@ -32,7 +32,8 @@ export function CopyTableDialog({ ds, ns, objects }: Extract<DialogState, { kind
   const go = async () => {
     const ac = new AbortController();
     const td = dsById(to)!;
-    setStatus(`Copy to ${dsLabel(td)}…`, { onCancel: () => ac.abort() });
+    const task = startTask(`Copy to ${dsLabel(td)}`, () => ac.abort());
+    setStatus(`Copy to ${dsLabel(td)}…`);
     try {
       const resp = await fetch("api/copy", { method: "POST", body: JSON.stringify({ ds, ns, objects, target: to, targetNs: toNs.split("/"), mode }), signal: ac.signal });
       if (!resp.ok) throw new Error((await resp.json()).error);
@@ -50,7 +51,7 @@ export function CopyTableDialog({ ds, ns, objects }: Extract<DialogState, { kind
           if (ev.error) throw new Error(ev.error);
           if (ev.warning) log([{ kind: "warn", text: `Copy: ${ev.warning}` }]);
           if (ev.finished) log([{ kind: "info", text: `Copy ${ev.object}: ${ev.rows.toLocaleString()} rows` }]);
-          if (ev.object) setStatus(`Copy ${ev.object}: ${(ev.rows ?? 0).toLocaleString()} rows`, { onCancel: () => ac.abort() });
+          if (ev.object) setStatus(`Copy ${ev.object}: ${(ev.rows ?? 0).toLocaleString()} rows`);
           if (ev.done) setStatus(`Copy to ${dsLabel(td)} finished · ${now()}`);
         }
       }
@@ -59,6 +60,8 @@ export function CopyTableDialog({ ds, ns, objects }: Extract<DialogState, { kind
     } catch (err) {
       log([{ kind: "error", text: `Copy failed: ${(err as Error).message}` }]);
       setStatus("Copy failed — see Output");
+    } finally {
+      endTask(task);
     }
   };
   return (

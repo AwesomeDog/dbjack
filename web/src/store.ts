@@ -137,7 +137,9 @@ interface State {
   servicesTab: Record<string, string>;
   txOpen: Record<string, boolean>;
   running: Record<string, boolean>;
-  status: { text: string; progress?: number; onCancel?: () => void };
+  status: { text: string; progress?: number };
+  /** Cancelable tasks keyed by id; each owns its cancel button until it ends. */
+  tasks: Record<string, { label: string; onCancel: () => void }>;
   dialog: Dialog | null;
   searchOpen: boolean;
   ask: { message: string; ok: string; resolve: (v: boolean) => void } | null;
@@ -175,6 +177,7 @@ export const useStore = create<State>()(
       txOpen: {},
       running: {},
       status: { text: "Ready" },
+      tasks: {},
       dialog: null,
       searchOpen: false,
       ask: null,
@@ -195,6 +198,19 @@ const get = useStore.getState;
 
 export const dsById = (id: string) => get().datasources.find((d) => d.id === id);
 export const setStatus = (text: string, extra: Partial<State["status"]> = {}) => set({ status: { text, ...extra } });
+
+let taskSeq = 0;
+/** Registers a cancelable task and returns its id; callers must call endTask on every terminal path. */
+export const startTask = (label: string, onCancel: () => void) => {
+  const id = `task${++taskSeq}`;
+  set((s) => ({ tasks: { ...s.tasks, [id]: { label, onCancel } } }));
+  return id;
+};
+export const endTask = (id: string) => set((s) => {
+  const tasks = { ...s.tasks };
+  delete tasks[id];
+  return { tasks };
+});
 export const openDialog = (dialog: Dialog) => set({ dialog });
 export const closeDialog = () => set({ dialog: null });
 export const log = (lines: Omit<OutputLine, "time">[]) => set((s) => ({ output: [...s.output, ...lines.map((l) => ({ time: now(), ...l }))].slice(-3000) }));

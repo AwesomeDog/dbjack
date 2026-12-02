@@ -203,7 +203,7 @@ func (d *dataSource) ping(ctx context.Context) (string, error) {
 			return "", err
 		}
 		v := infoField(info, "redis_version")
-		if d.cluster {
+		if d.isCluster() {
 			return "Redis " + v + " (cluster)", nil
 		}
 		return "Redis " + v + " (" + infoField(info, "redis_mode") + ")", nil

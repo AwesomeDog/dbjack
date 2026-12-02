@@ -28,11 +28,11 @@ type session struct {
 	plan   bool // SQL Server: SHOWPLAN / STATISTICS XML is on
 	// MongoDB
 	mdb string
-	// Redis
+	// Redis: rconn/rdb are guarded by cmu, since cancel may close the connection mid-operation.
 	rconn *redis.Conn
 	rdb   int
 
-	cmu      sync.Mutex
+	cmu      sync.Mutex    // guards cancel state, rconn and rdb
 	cancel   func() string // cancels the running operation, returns a message
 	canceled bool          // set when Stop is requested for the operation holding ss.mu
 	cur      *sqlConn      // connection used by the running operation
@@ -74,9 +74,9 @@ func (ss *session) close() {
 		c.Raw(func(any) error { return driver.ErrBadConn })
 	}
 	ss.conns = map[string]*sqlConn{}
-	if ss.rconn != nil {
-		ss.rconn.Close()
-		ss.rconn = nil
+	if c, _ := ss.redisState(); c != nil {
+		c.Close()
+		ss.setRConn(nil)
 	}
 }
 
@@ -122,8 +122,8 @@ func (ss *session) setCancel(ctx context.Context, cancel context.CancelFunc) {
 	case "redis":
 		ss.cancel = func() string {
 			cancel()
-			if ss.rconn != nil {
-				ss.rconn.Close()
+			if c, _ := ss.redisState(); c != nil {
+				c.Close()
 			}
 			return "connection closed (session state lost)"
 		}
@@ -147,6 +147,26 @@ func (ss *session) clearCancel() {
 func (ss *session) setCur(db string, c *sqlConn) {
 	ss.cmu.Lock()
 	ss.cur, ss.curDB = c, db
+	ss.cmu.Unlock()
+}
+
+// redisState / setRConn / setRDB guard the connection pointer and db index with cmu:
+// cancel and close run outside the operation's session lock.
+func (ss *session) redisState() (*redis.Conn, int) {
+	ss.cmu.Lock()
+	defer ss.cmu.Unlock()
+	return ss.rconn, ss.rdb
+}
+
+func (ss *session) setRConn(c *redis.Conn) {
+	ss.cmu.Lock()
+	ss.rconn = c
+	ss.cmu.Unlock()
+}
+
+func (ss *session) setRDB(db int) {
+	ss.cmu.Lock()
+	ss.rdb = db
 	ss.cmu.Unlock()
 }
 

@@ -10,7 +10,7 @@ import { EngineBadge } from "../Explorer";
 import type { DataSource, Engine, Result } from "../lib";
 import { api, dbSchemas, dsLabel, isObj, isSql, now, readOnly, templatesFor, tintStyle } from "../lib";
 import type { ConsoleTab, ResultTab } from "../store";
-import { addHistory, confirmAsk, insertIntoConsole, invalidateTree, log, openDialog, sessionOf, setStatus, updateTab, useStore } from "../store";
+import { addHistory, confirmAsk, endTask, insertIntoConsole, invalidateTree, log, openDialog, sessionOf, setStatus, startTask, updateTab, useStore } from "../store";
 import { DM, IconButton, Select, Sep } from "../components/ui";
 import { bottomPanel } from "../Terminal";
 
@@ -175,7 +175,8 @@ export function ConsoleEditor({ tab, d }: { tab: ConsoleTab; d: DataSource }) {
     abort.current = ac;
     setRunning(true);
     useStore.setState((s) => ({ running: { ...s.running, [tab.id]: true } }));
-    setStatus(`Executing in ${dsLabel(d)}…`, { onCancel: () => stop() });
+    const task = startTask(`Executing · ${tab.title}`, () => stop());
+    setStatus(`Executing in ${dsLabel(d)}…`);
     try {
       const resp = await api<{ results: Result[]; ns: string[]; txOpen: boolean }>("exec", {
         session, ds: d.id, ns: tab.ns, tx: tab.tx, text, cursor: sel.head, selFrom: sel.from, selTo: sel.to, mode, pageSize: settings.pageSize, onError: tab.onError ?? "stop",
@@ -222,6 +223,7 @@ export function ConsoleEditor({ tab, d }: { tab: ConsoleTab; d: DataSource }) {
       setStatus("Execution failed — see Output");
       useStore.setState((s) => ({ servicesTab: { ...s.servicesTab, [tab.id]: "output" } }));
     } finally {
+      endTask(task);
       // Query results live in the Services tool window: bring it forward even when Terminal was shown.
       useStore.setState({ bottom: "services" });
       if (bottomPanel.current?.isCollapsed()) bottomPanel.current.expand();

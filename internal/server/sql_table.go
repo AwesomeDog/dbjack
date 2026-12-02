@@ -181,9 +181,8 @@ func (d *dataSource) mysqlTableInfo(ctx context.Context, p *sql.DB, db, table st
 	if cs := strings.SplitN(rows[0][2], "_", 2); len(cs) == 2 {
 		t.Options["charset"] = cs[0]
 	}
-	if d.version == "" {
-		d.version, _ = d.serverVersion(ctx)
-	}
+	d.ensureVersion(ctx)
+	maria := d.isMariaDB()
 	rows, err = queryStrings(ctx, p, "SELECT COLUMN_NAME, COLUMN_TYPE, IS_NULLABLE, COLUMN_DEFAULT, COLUMN_COMMENT, COLUMN_KEY, EXTRA, COLUMN_DEFAULT IS NULL FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION", db, table)
 	if err != nil {
 		return err
@@ -192,7 +191,7 @@ func (d *dataSource) mysqlTableInfo(ctx context.Context, p *sql.DB, db, table st
 		def := r[3]
 		if r[7] == "1" {
 			def = ""
-		} else if d.flavor == "mariadb" {
+		} else if maria {
 			if def == "NULL" {
 				def = ""
 			}

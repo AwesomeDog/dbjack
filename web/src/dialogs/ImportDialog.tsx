@@ -4,17 +4,18 @@ import { Grid } from "../components/Grid";
 import type { Engine, TableInfo, TreeNode } from "../lib";
 import { dbSchemas, api, dsLabel, human, isSql, now, qualified, quoteIdent } from "../lib";
 import type { Dialog as DialogState } from "../store";
-import { closeDialog, dsById, invalidateTree, log, setStatus } from "../store";
+import { closeDialog, dsById, endTask, invalidateTree, log, setStatus, startTask } from "../store";
 import { Button, Input, Modal, Select } from "../components/ui";
 
 export function upload<T>(path: string, spec: object, file: File, label: string): Promise<T> {
-  return new Promise((resolve, reject) => {
-    const xhr = new XMLHttpRequest();
+  const xhr = new XMLHttpRequest();
+  const task = startTask(label, () => xhr.abort());
+  return new Promise<T>((resolve, reject) => {
     xhr.open("POST", `api/${path}?spec=${encodeURIComponent(JSON.stringify(spec))}`);
     xhr.upload.onprogress = (ev) => {
-      if (ev.lengthComputable) setStatus(`${label}: ${human(ev.loaded)} / ${human(ev.total)}`, { progress: ev.loaded / ev.total, onCancel: () => xhr.abort() });
+      if (ev.lengthComputable) setStatus(`${label}: ${human(ev.loaded)} / ${human(ev.total)}`, { progress: ev.loaded / ev.total });
     };
-    xhr.upload.onload = () => setStatus(`${label}: finishing…`, { onCancel: () => xhr.abort() });
+    xhr.upload.onload = () => setStatus(`${label}: finishing…`);
     xhr.onload = () => {
       try {
         const data = JSON.parse(xhr.responseText);
@@ -27,7 +28,7 @@ export function upload<T>(path: string, spec: object, file: File, label: string)
     xhr.onerror = () => reject(new Error("upload failed"));
     xhr.onabort = () => reject(new Error("cancelled"));
     xhr.send(file);
-  });
+  }).finally(() => endTask(task));
 }
 
 function parseCsv(text: string, sep: string, maxRows = 51): string[][] {

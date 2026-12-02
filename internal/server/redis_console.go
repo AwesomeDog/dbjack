@@ -19,22 +19,25 @@ func (ss *session) redisConn(ctx context.Context, db int) (redis.Cmdable, error)
 	if err != nil {
 		return nil, err
 	}
-	if d.cluster {
+	if d.isCluster() {
 		return cl, nil
 	}
-	if ss.rconn == nil {
-		ss.rconn = cl.(*redis.Client).Conn()
-		ss.rdb = 0
+	c, cur := ss.redisState()
+	if c == nil {
+		c = cl.(*redis.Client).Conn()
+		ss.setRConn(c)
+		ss.setRDB(0)
+		cur = 0
 	}
-	if db != ss.rdb {
-		if err := ss.rconn.Select(ctx, db).Err(); err != nil {
-			ss.rconn.Close()
-			ss.rconn = nil
+	if db != cur {
+		if err := c.Select(ctx, db).Err(); err != nil {
+			c.Close()
+			ss.setRConn(nil)
 			return nil, err
 		}
-		ss.rdb = db
+		ss.setRDB(db)
 	}
-	return ss.rconn, nil
+	return c, nil
 }
 
 var blockedRedis = map[string]bool{"SUBSCRIBE": true, "PSUBSCRIBE": true, "SSUBSCRIBE": true, "MONITOR": true, "SYNC": true, "PSYNC": true}
@@ -93,7 +96,7 @@ func (ss *session) execRedis(ctx context.Context, req execReq) (execResp, error)
 		}
 	}
 	if _, err := pipe.Exec(ctx); err != nil && ctx.Err() != nil {
-		ss.rconn = nil
+		ss.setRConn(nil)
 	}
 	ms := time.Since(start).Milliseconds()
 	for _, p := range batch {
@@ -106,18 +109,20 @@ func (ss *session) execRedis(ctx context.Context, req execReq) (execResp, error)
 				r.Error = "Execution cancelled: connection closed, session state lost"
 			}
 			if strings.Contains(err.Error(), "closed") {
-				ss.rconn = nil
+				ss.setRConn(nil)
 			}
 		} else {
 			r.Reply = redisReply(p.cmd.Val())
 			if strings.EqualFold(fmt.Sprint(p.args[0]), "SELECT") && len(p.args) > 1 {
-				ss.rdb, _ = strconv.Atoi(fmt.Sprint(p.args[1]))
+				sel, _ := strconv.Atoi(fmt.Sprint(p.args[1]))
+				ss.setRDB(sel)
 			}
 		}
 		resp.Results = append(resp.Results, r)
 	}
-	resp.NS = []string{strconv.Itoa(ss.rdb)}
-	if ss.ds.cluster {
+	_, cur := ss.redisState()
+	resp.NS = []string{strconv.Itoa(cur)}
+	if ss.ds.isCluster() {
 		resp.NS = []string{"0"}
 	}
 	return resp, nil

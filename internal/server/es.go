@@ -237,7 +237,10 @@ func (d *dataSource) esClusterName(ctx context.Context) (string, error) {
 		return name, nil
 	}
 	_, err := d.esInfo(ctx)
-	return d.esCluster, err
+	d.mu.Lock()
+	name = d.esCluster
+	d.mu.Unlock()
+	return name, err
 }
 
 // esStats returns index → hover text from _cat/indices.

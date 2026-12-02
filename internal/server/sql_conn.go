@@ -145,7 +145,9 @@ func (d *dataSource) serverVersion(ctx context.Context) (string, error) {
 	case "mysql":
 		err = db.QueryRowContext(ctx, "SELECT VERSION()").Scan(&v)
 		if strings.Contains(strings.ToLower(v), "mariadb") {
+			d.mu.Lock()
 			d.flavor = "mariadb"
+			d.mu.Unlock()
 			return "MariaDB " + v, err
 		}
 		return "MySQL " + v, err
@@ -165,6 +167,32 @@ func (d *dataSource) serverVersion(ctx context.Context) (string, error) {
 		err = db.QueryRowContext(ctx, "SELECT sqlite_version()").Scan(&v)
 		return "SQLite " + v, err
 	}
+}
+
+// ensureVersion caches the version string. serverVersion queries through pool(), which
+// takes d.mu, so the query must run without the lock held.
+func (d *dataSource) ensureVersion(ctx context.Context) {
+	d.mu.Lock()
+	cached := d.version != ""
+	d.mu.Unlock()
+	if cached {
+		return
+	}
+	v, err := d.serverVersion(ctx)
+	if err != nil {
+		return
+	}
+	d.mu.Lock()
+	if d.version == "" {
+		d.version = v
+	}
+	d.mu.Unlock()
+}
+
+func (d *dataSource) isMariaDB() bool {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.flavor == "mariadb"
 }
 
 // sqlCancel cancels the statement running on a session connection from another connection.
@@ -234,9 +262,7 @@ func (ss *session) sqlConn(ctx context.Context, db string) (*sqlConn, error) {
 			return nil, err
 		}
 	}
-	if ss.ds.version == "" {
-		ss.ds.version, _ = ss.ds.serverVersion(ctx)
-	}
+	ss.ds.ensureVersion(ctx)
 	ss.conns[db] = sc
 	return sc, nil
 }
