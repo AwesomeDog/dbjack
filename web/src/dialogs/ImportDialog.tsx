@@ -111,26 +111,26 @@ export function ImportDialog({ ds, ns, table }: Extract<DialogState, { kind: "im
     if (e === "mongodb") return setTargetInfo([]);
     api<TableInfo>("meta/table", { ds, ns, object: target }).then((t) => setTargetInfo(t.columns.map((c) => c.name)), () => setTargetInfo([]));
   }, [target]); // eslint-disable-line react-hooks/exhaustive-deps
-  const { srcCols, data } = useMemo(() => {
-    if (!raw) return { srcCols: [] as string[], data: [] as string[][] };
+  const { srcCols, data, previewError } = useMemo<{ srcCols: string[]; data: string[][]; previewError: string }>(() => {
+    if (!raw) return { srcCols: [], data: [], previewError: "" };
     if (format !== "csv") {
       let docs: Record<string, unknown>[] = [];
       try {
         docs = format === "ndjson" ? raw.split("\n").filter((l) => l.trim()).slice(0, 50).map((l) => JSON.parse(l)) : (JSON.parse(raw) as Record<string, unknown>[]).slice(0, 50);
       } catch {
-        return { srcCols: ["(preview unavailable — file too large or not valid JSON)"], data: [] };
+        return { srcCols: [], data: [], previewError: "Preview unavailable — file too large, truncated, or not a valid JSON array" };
       }
       const keys = [...new Set(docs.flatMap((x) => Object.keys(x)))];
-      return { srcCols: keys, data: docs.map((x) => keys.map((k) => (typeof x[k] === "object" && x[k] !== null ? JSON.stringify(x[k]) : x[k] === undefined || x[k] === null ? "" : String(x[k])))) };
+      return { srcCols: keys, data: docs.map((x) => keys.map((k) => (typeof x[k] === "object" && x[k] !== null ? JSON.stringify(x[k]) : x[k] === undefined || x[k] === null ? "" : String(x[k])))), previewError: "" };
     }
     const rows = parseCsv(raw, sep);
     const cols = rows.length ? (header ? rows[0] : rows[0].map((_, i) => `column_${i + 1}`)) : [];
-    return { srcCols: cols, data: header ? rows.slice(1) : rows };
+    return { srcCols: cols, data: header ? rows.slice(1) : rows, previewError: "" };
   }, [raw, sep, header, format]);
   const types = srcCols.map((_, i) => typeEdits[i] ?? guessType(e, data.map((r) => r[i] ?? "")));
   const targetCols = target ? (e === "mongodb" ? srcCols : targetInfo) : srcCols;
   const mapOf = (i: number) => mapping[i] ?? (targetCols.includes(srcCols[i]) ? srcCols[i] : "");
-  const ddl = ddlEdited ?? (isSql(e) && !target ? `CREATE TABLE ${qualified(e, ns, newName)}\n(\n${srcCols.map((c, i) => `    ${quoteIdent(e, c)} ${types[i]}`).join(",\n")}\n);\n` : "");
+  const ddl = previewError ? "" : (ddlEdited ?? (isSql(e) && !target ? `CREATE TABLE ${qualified(e, ns, newName)}\n(\n${srcCols.map((c, i) => `    ${quoteIdent(e, c)} ${types[i]}`).join(",\n")}\n);\n` : ""));
   const read = (f: File) => {
     setFile(f);
     setTypeEdits({});
@@ -169,7 +169,7 @@ export function ImportDialog({ ds, ns, table }: Extract<DialogState, { kind: "im
       onClose={closeDialog}
       width={860}
       title={<span>Import Data from File <span className="font-normal text-muted">· {dsLabel(d)} · {ns.join(".")}</span></span>}
-      footer={<><Button onClick={closeDialog}>Cancel</Button><Button variant="primary" disabled={!file || (!target && !newName)} onClick={go}>Import</Button></>}
+      footer={<><Button onClick={closeDialog}>Cancel</Button><Button variant="primary" disabled={!file || !!previewError || (!target && !newName)} onClick={go}>Import</Button></>}
     >
       <div onDragOver={(ev) => ev.preventDefault()} onDrop={(ev) => { ev.preventDefault(); const f = ev.dataTransfer.files[0]; if (f) read(f); }} className="mb-3 flex items-center gap-3 rounded-md border border-dashed border-line p-3">
         <label className="cursor-pointer"><span className="rounded-md border border-line px-3 py-1 hover:bg-hover">Choose File…</span><input type="file" accept=".csv,.tsv,.json,.ndjson,.jsonl" className="hidden" onChange={(ev) => ev.target.files?.[0] && read(ev.target.files[0])} /></label>
@@ -177,6 +177,7 @@ export function ImportDialog({ ds, ns, table }: Extract<DialogState, { kind: "im
       </div>
       {file && (
         <>
+          {previewError && <div className="mb-3 rounded-md border border-line p-2 text-[12px] text-danger">{previewError}. Import is disabled — use a complete JSON array, ndjson, or a smaller file.</div>}
           <div className="mb-3 grid grid-cols-2 gap-4">
             <div className="flex flex-col gap-2">
               <div className="font-semibold">Source format</div>

@@ -12,11 +12,11 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/redis/go-redis/v9"
 	"go.mongodb.org/mongo-driver/v2/bson"
 	"go.mongodb.org/mongo-driver/v2/mongo"
-	"go.mongodb.org/mongo-driver/v2/mongo/options"
 )
 
 type copySpec struct {
@@ -80,6 +80,9 @@ func (s *server) handleCopy(w http.ResponseWriter, r *http.Request) {
 
 var fkStmtRe = regexp.MustCompile(`(?is)^ALTER TABLE .* FOREIGN KEY|^CREATE (OR (REPLACE|ALTER) )?((NON)?EDITIONABLE )?TRIGGER|^ALTER TRIGGER`)
 
+// depStmtRe matches the per-table dependency DDL that pgTableDDL inlines.
+var depStmtRe = regexp.MustCompile(`(?i)^CREATE (TYPE|SEQUENCE|DOMAIN)\b`)
+
 func copySQL(ctx context.Context, src, dst *dataSource, spec copySpec, progress func(map[string]any)) error {
 	sp, err := src.pool(ctx, dbKey(src.Engine, spec.NS))
 	if err != nil {
@@ -103,6 +106,7 @@ func copySQL(ctx context.Context, src, dst *dataSource, spec copySpec, progress 
 		defer conn.ExecContext(context.Background(), "SET FOREIGN_KEY_CHECKS = 1")
 	}
 	var deferred []string
+	seenDeps := map[string]bool{}
 	for _, obj := range spec.Objects {
 		info, err := src.tableInfo(ctx, spec.NS, obj)
 		if err != nil {
@@ -132,8 +136,20 @@ func copySQL(ctx context.Context, src, dst *dataSource, spec copySpec, progress 
 					deferred = append(deferred, st.Text)
 					continue
 				}
+				dep := depStmtRe.MatchString(st.Text)
+				if dep && seenDeps[st.Text] {
+					continue
+				}
 				if _, err := conn.ExecContext(ctx, st.Text); err != nil {
-					return fmt.Errorf("%s: create: %w", obj, err)
+					var pgErr *pgconn.PgError
+					if dep && errors.As(err, &pgErr) && (pgErr.Code == "42710" || pgErr.Code == "42P07") {
+						progress(map[string]any{"warning": fmt.Sprintf("%s: dependency already exists in target, reused without verifying its definition: %s", obj, err)})
+					} else {
+						return fmt.Errorf("%s: create: %w", obj, err)
+					}
+				}
+				if dep {
+					seenDeps[st.Text] = true
 				}
 			}
 			progress(map[string]any{"object": obj, "created": true})
@@ -280,20 +296,47 @@ func copyMongo(ctx context.Context, src, dst *dataSource, spec copySpec, progres
 	}
 	for _, obj := range spec.Objects {
 		from := sc.Database(nsAt(spec.NS, 0)).Collection(obj)
-		to := dc.Database(nsAt(spec.TargetNS, 0)).Collection(obj)
-		dc.Database(nsAt(spec.TargetNS, 0)).CreateCollection(ctx, obj)
-		if specs, err := from.Indexes().ListSpecifications(ctx); err == nil {
-			for _, is := range specs {
-				if is.Name == "_id_" {
+		db := dc.Database(nsAt(spec.TargetNS, 0))
+		to := db.Collection(obj)
+		if err := db.CreateCollection(ctx, obj); err != nil {
+			var cmdErr mongo.CommandError
+			if !errors.As(err, &cmdErr) || (cmdErr.Code != 48 && cmdErr.Name != "NamespaceExists") {
+				progress(map[string]any{"warning": fmt.Sprintf("%s: create collection: %s", obj, err)})
+			}
+		}
+		// Replay the raw index specs: ListSpecifications drops TTL, partial filters,
+		// collation, hidden, weights and the rest of the index options.
+		if icur, err := from.Indexes().List(ctx); err != nil {
+			progress(map[string]any{"warning": fmt.Sprintf("%s: list indexes: %s", obj, err)})
+		} else {
+			for icur.Next(ctx) {
+				var doc bson.D
+				if err := bson.Unmarshal([]byte(icur.Current), &doc); err != nil {
+					progress(map[string]any{"warning": fmt.Sprintf("%s: decode index: %s", obj, err)})
 					continue
 				}
-				opts := options.Index().SetName(is.Name)
-				if is.Unique != nil && *is.Unique {
-					opts.SetUnique(true)
+				var idx bson.D
+				primary := false
+				for _, e := range doc {
+					if s, ok := e.Value.(string); ok && e.Key == "name" && s == "_id_" {
+						primary = true
+					}
+					if e.Key == "ns" || e.Key == "v" {
+						continue
+					}
+					idx = append(idx, e)
 				}
-				var keys bson.D
-				bson.Unmarshal(is.KeysDocument, &keys)
-				to.Indexes().CreateOne(ctx, mongo.IndexModel{Keys: keys, Options: opts})
+				if primary {
+					continue
+				}
+				if err := db.RunCommand(ctx, bson.D{{Key: "createIndexes", Value: obj}, {Key: "indexes", Value: bson.A{idx}}}).Err(); err != nil {
+					progress(map[string]any{"warning": fmt.Sprintf("%s: create index: %s", obj, err)})
+				}
+			}
+			ierr := icur.Err()
+			icur.Close(ctx)
+			if ierr != nil {
+				progress(map[string]any{"warning": fmt.Sprintf("%s: list indexes: %s", obj, ierr)})
 			}
 		}
 		progress(map[string]any{"object": obj, "created": true})
@@ -327,7 +370,11 @@ func copyMongo(ctx context.Context, src, dst *dataSource, spec copySpec, progres
 				}
 			}
 		}
+		err = cur.Err()
 		cur.Close(ctx)
+		if err != nil {
+			return err
+		}
 		if err := flush(); err != nil {
 			return err
 		}
