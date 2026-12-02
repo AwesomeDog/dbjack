@@ -32,7 +32,6 @@ export function CopyTableDialog({ ds, ns, objects }: Extract<DialogState, { kind
   const go = async () => {
     const ac = new AbortController();
     const td = dsById(to)!;
-    closeDialog();
     setStatus(`Copy to ${dsLabel(td)}…`, { onCancel: () => ac.abort() });
     try {
       const resp = await fetch("api/copy", { method: "POST", body: JSON.stringify({ ds, ns, objects, target: to, targetNs: toNs.split("/"), mode }), signal: ac.signal });
@@ -56,6 +55,7 @@ export function CopyTableDialog({ ds, ns, objects }: Extract<DialogState, { kind
         }
       }
       invalidateTree(to);
+      closeDialog();
     } catch (err) {
       log([{ kind: "error", text: `Copy failed: ${(err as Error).message}` }]);
       setStatus("Copy failed — see Output");

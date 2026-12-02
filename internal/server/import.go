@@ -12,11 +12,13 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5/stdlib"
 	"go.mongodb.org/mongo-driver/v2/bson"
+	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
 type importSpec struct {
@@ -32,7 +34,8 @@ type importSpec struct {
 		Source string `json:"source"` // CSV column index or JSON key
 		Target string `json:"target"`
 	} `json:"mapping"`
-	Batch int `json:"batch"`
+	Batch    int  `json:"batch"`
+	SingleTx bool `json:"singleTx"`
 }
 
 // records streams source records as name → value maps (CSV keys are column indexes).
@@ -127,20 +130,26 @@ func (s *server) handleImport(w http.ResponseWriter, r *http.Request) {
 	}
 	ctx := r.Context()
 	start := time.Now()
-	n, err := d.importData(ctx, r.Body, spec)
+	n, outcome, err := d.importData(ctx, r.Body, spec)
 	res := map[string]any{"rows": n, "ms": time.Since(start).Milliseconds()}
+	if outcome != "" {
+		res["txOutcome"] = outcome
+	}
 	if err != nil {
 		res["error"] = err.Error()
 	}
 	writeJSON(w, res)
 }
 
-func (d *dataSource) importData(ctx context.Context, body io.Reader, spec importSpec) (int64, error) {
+func (d *dataSource) importData(ctx context.Context, body io.Reader, spec importSpec) (int64, string, error) {
 	var n int64
 	if d.Engine == "mongodb" {
+		if spec.SingleTx {
+			return 0, "", errors.New("single transaction is not supported for MongoDB")
+		}
 		c, err := d.mongoClient()
 		if err != nil {
-			return 0, err
+			return 0, "", err
 		}
 		coll := c.Database(nsAt(spec.NS, 0)).Collection(spec.Table)
 		var batch []any
@@ -148,10 +157,18 @@ func (d *dataSource) importData(ctx context.Context, body io.Reader, spec import
 			if len(batch) == 0 {
 				return nil
 			}
-			if _, err := coll.InsertMany(ctx, batch); err != nil {
+			start := n
+			res, err := coll.InsertMany(ctx, batch)
+			if res != nil {
+				n += int64(len(res.InsertedIDs))
+			}
+			if err != nil {
+				var bwe mongo.BulkWriteException
+				if errors.As(err, &bwe) && len(bwe.WriteErrors) > 0 {
+					return fmt.Errorf("source row %d: %w", start+int64(bwe.WriteErrors[0].Index)+1, err)
+				}
 				return err
 			}
-			n += int64(len(batch))
 			batch = batch[:0]
 			return nil
 		}
@@ -188,29 +205,17 @@ func (d *dataSource) importData(ctx context.Context, body io.Reader, spec import
 		if err == nil {
 			err = flush()
 		}
-		return n, err
+		return n, "", err
 	}
 	p, err := d.pool(ctx, dbKey(d.Engine, spec.NS))
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	conn, err := p.Conn(ctx)
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	defer conn.Close()
-	if (d.Engine == "mysql" || d.Engine == "sqlserver") && len(spec.NS) > 0 {
-		if _, err := conn.ExecContext(ctx, "USE "+quoteIdent(d.Engine, nsAt(spec.NS, 0))); err != nil {
-			return 0, err
-		}
-	}
-	if strings.TrimSpace(spec.CreateDDL) != "" {
-		for _, st := range splitAll(spec.CreateDDL, d.Engine) {
-			if _, err := conn.ExecContext(ctx, st.Text); err != nil {
-				return 0, fmt.Errorf("create table: %w", err)
-			}
-		}
-	}
 	var targets, sources []string
 	for _, m := range spec.Mapping {
 		if m.Target != "" {
@@ -219,16 +224,50 @@ func (d *dataSource) importData(ctx context.Context, body io.Reader, spec import
 		}
 	}
 	if len(targets) == 0 {
-		return 0, errors.New("no columns mapped")
+		return 0, "", errors.New("no columns mapped")
 	}
 	q := qualified(d.Engine, spec.NS, spec.Table)
 	qcols := make([]string, len(targets))
 	for i, t := range targets {
 		qcols[i] = quoteIdent(d.Engine, t)
 	}
+	if (d.Engine == "mysql" || d.Engine == "sqlserver") && len(spec.NS) > 0 {
+		if _, err := conn.ExecContext(ctx, "USE "+quoteIdent(d.Engine, nsAt(spec.NS, 0))); err != nil {
+			return 0, "", err
+		}
+	}
+	sc := &sqlConn{Conn: conn, mode: "auto"}
+	if spec.SingleTx {
+		if err := sc.beginTx(ctx, d.Engine); err != nil {
+			return 0, "", err
+		}
+	}
+	finish := func(rows int64, err error) (int64, string, error) {
+		if !spec.SingleTx {
+			return rows, "", err
+		}
+		if err != nil {
+			if e := sc.endTx(context.Background(), d.Engine, false); e != nil {
+				return 0, "unknown", err
+			}
+			return 0, "rolledback", err
+		}
+		if e := sc.endTx(ctx, d.Engine, true); e != nil {
+			return 0, "unknown", e
+		}
+		return rows, "committed", nil
+	}
+	if strings.TrimSpace(spec.CreateDDL) != "" {
+		for _, st := range splitAll(spec.CreateDDL, d.Engine) {
+			if _, err := conn.ExecContext(ctx, st.Text); err != nil {
+				return finish(0, fmt.Errorf("create table: %w", err))
+			}
+		}
+	}
 	if d.Engine == "postgres" {
 		// COPY FROM STDIN in CSV: the server converts types. NULL = unquoted empty field.
 		pr, pw := io.Pipe()
+		var written atomic.Int64
 		go func() {
 			bw := bufio.NewWriterSize(pw, 1<<20)
 			err := records(body, spec, func(rec map[string]any) error {
@@ -241,7 +280,7 @@ func (d *dataSource) importData(ctx context.Context, body io.Reader, spec import
 					}
 				}
 				bw.WriteByte('\n')
-				n++
+				written.Add(1)
 				return nil
 			})
 			if err == nil {
@@ -254,7 +293,10 @@ func (d *dataSource) importData(ctx context.Context, body io.Reader, spec import
 			return err
 		})
 		pr.Close()
-		return n, err
+		if err == nil {
+			n = written.Load()
+		}
+		return finish(n, err)
 	}
 	per := min(spec.Batch, max(1, maxParams(d.Engine)/len(targets)))
 	var rows [][]any
@@ -262,9 +304,10 @@ func (d *dataSource) importData(ctx context.Context, body io.Reader, spec import
 		if len(rows) == 0 {
 			return nil
 		}
+		first := n + 1
 		text, args := insertRows(d.Engine, q+" ("+strings.Join(qcols, ", ")+")", rows)
 		if _, err := conn.ExecContext(ctx, text, args...); err != nil {
-			return err
+			return fmt.Errorf("source rows starting at %d: %w", first, err)
 		}
 		n += int64(len(rows))
 		rows = rows[:0]
@@ -284,7 +327,7 @@ func (d *dataSource) importData(ctx context.Context, body io.Reader, spec import
 	if err == nil {
 		err = flush()
 	}
-	return n, err
+	return finish(n, err)
 }
 
 // maxParams bounds the bind parameters of one batched INSERT (SQL Server: 2100 and 1000 rows).

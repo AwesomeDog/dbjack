@@ -103,6 +103,7 @@ export function ImportDialog({ ds, ns, table }: Extract<DialogState, { kind: "im
   const [mapping, setMapping] = useState<Record<number, string>>({});
   const [ddlEdited, setDdlEdited] = useState<string | null>(null);
   const [typeEdits, setTypeEdits] = useState<Record<number, string>>({});
+  const [single, setSingle] = useState(false);
   const format = !file ? "csv" : /\.ndjson$/i.test(file.name) || /\.jsonl$/i.test(file.name) ? "ndjson" : /\.json$/i.test(file.name) ? "json" : "csv";
   useEffect(() => {
     if (!target) return setTargetInfo([]);
@@ -142,16 +143,18 @@ export function ImportDialog({ ds, ns, table }: Extract<DialogState, { kind: "im
       ds, ns, table: target || newName, createDDL: target ? "" : ddl, format, delimiter: sep, header, emptyNull,
       mapping: srcCols.map((_, i) => ({ source: format === "csv" ? String(i) : srcCols[i], target: target ? mapOf(i) : srcCols[i] })).filter((m) => m.target),
       batch: 500,
+      singleTx: single,
     };
-    closeDialog();
     try {
-      const r = await upload<{ rows: number; ms: number; error?: string }>("import", spec, file, `Import ${file.name}`);
+      const r = await upload<{ rows: number; ms: number; error?: string; txOutcome?: "committed" | "rolledback" | "unknown" }>("import", spec, file, `Import ${file.name}`);
+      const txNote = r.txOutcome === "committed" ? " — committed" : r.txOutcome === "rolledback" ? " — rolled back" : r.txOutcome === "unknown" ? " — transaction outcome unknown" : "";
       if (r.error) {
-        log([{ kind: "error", text: `Import ${file.name}: ${r.error} (${r.rows} rows imported before the error)` }]);
+        log([{ kind: "error", text: `Import ${file.name}: ${r.error} (${r.rows} rows imported before the error)${txNote}` }]);
         setStatus("Import failed — see Output");
       } else {
-        log([{ kind: "info", text: `Import ${file.name}: ${r.rows.toLocaleString()} rows into ${spec.table} in ${r.ms} ms` }]);
+        log([{ kind: "info", text: `Import ${file.name}: ${r.rows.toLocaleString()} rows into ${spec.table} in ${r.ms} ms${txNote}` }]);
         setStatus(`Imported ${r.rows.toLocaleString()} rows · ${now()}`);
+        closeDialog();
       }
       invalidateTree(ds);
     } catch (err) {
@@ -196,6 +199,12 @@ export function ImportDialog({ ds, ns, table }: Extract<DialogState, { kind: "im
               </div>
             </div>
           </div>
+          {isSql(e) && e !== "elasticsearch" && (
+            <label className="mb-3 flex items-center gap-2 text-[12px]" title="On MySQL and Oracle, CREATE TABLE commits implicitly; only SQLite, PostgreSQL and SQL Server roll back the whole import.">
+              <input type="checkbox" checked={single} onChange={(ev) => setSingle(ev.target.checked)} />
+              Run in a single transaction — all rows are rolled back if any row fails
+            </label>
+          )}
           <div className="mb-2 font-semibold">Column mapping</div>
           <div className="mb-3 max-h-36 overflow-auto rounded-md border border-line">
             {srcCols.map((c, i) => (
