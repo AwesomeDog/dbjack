@@ -262,7 +262,7 @@ The URL is the state: `{base}/{tab}/{datasource}/{namespace…}/{object}?{state}
 - `tab`: `data` | `ddl` | `console` (console paths stop at the namespace)
 - `datasource`: `name@id`; the server locates by `id` only; `name` is just a hint and can be anything; generated links use the current display name
 - `namespace`: MySQL `{db}` · PG / SQL Server `{db}/{schema}` · SQLite / Oracle `{schema}` · Elasticsearch `{cluster}` · Mongo `{db}` · Redis `{dbIndex}`
-- `state`: data uses `filter` `order` `page` `size`; console uses `q` (prefilled only, never auto-executed). Parameter names are shared across all engines; values are the raw text of the engine's corresponding input field
+- `state`: data uses `okind` (object kind) `filter` `order` `page` `size` `projection`; `ddl` uses `okind`; console `q` is accepted on hand-written links only (prefilled, never auto-executed) and is never generated into a link. Parameter names are shared across all engines; values are the raw text of the engine's corresponding input field
 
 | Scenario | URL (illustrative ids, not URL-encoded) |
 |---|---|

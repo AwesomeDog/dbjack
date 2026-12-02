@@ -205,7 +205,7 @@ export function ConsoleEditor({ tab, d }: { tab: ConsoleTab; d: DataSource }) {
         log([{ kind: "info", text: "Database Explorer synchronized" }]);
       }
       if (resp.ns && resp.ns.join("/") !== tab.ns.join("/") && resp.ns.every((x) => x !== undefined)) updateTab(tab.id, { ns: resp.ns });
-      addHistory(d.id, resp.results.map((r) => r.statement).join(sqlish ? ";\n" : "\n"));
+      addHistory(d.id, resp.results.map((r) => r.statement).join(sqlish ? ";\n" : "\n"), resp.ns ?? tab.ns);
       const failed = resp.results.some((r) => r.error);
       useStore.setState((s) => {
         const pinned = (s.results[tab.id] ?? []).filter((r) => r.pinned);

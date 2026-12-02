@@ -198,7 +198,7 @@ function HistoryDialog() {
               <pre className="max-h-24 min-w-0 flex-1 overflow-hidden font-mono text-[12px] whitespace-pre-wrap">{h.text.slice(0, 600)}</pre>
               <div className="flex shrink-0 flex-col gap-1 opacity-0 group-hover:opacity-100">
                 <Button onClick={() => { insertIntoConsole(h.ds, h.text + (d && isSql(d.engine) && !h.text.trim().endsWith(";") ? ";" : "")); closeDialog(); }}>Insert</Button>
-                <Button onClick={() => { newConsole(h.ds, undefined, h.text); closeDialog(); }}>New Console</Button>
+                <Button onClick={() => { newConsole(h.ds, h.ns, h.text); closeDialog(); }}>New Console</Button>
               </div>
             </div>
           );

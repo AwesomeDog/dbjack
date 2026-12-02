@@ -84,6 +84,7 @@ export type Dialog =
 
 export interface HistoryItem {
   ds: string;
+  ns?: string[];
   text: string;
   time: number;
 }
@@ -255,7 +256,18 @@ export function openTab(t: NewTab) {
   if (t.kind !== "console") {
     const hit = s.tabs.find((x) => x.kind === t.kind && x.ds === t.ds && x.ns.join("/") === t.ns.join("/") && "object" in x && x.object === t.object);
     if (hit) {
-      if (t.kind === "data" && (t.filter !== undefined || t.order !== undefined)) updateTab(hit.id, { filter: t.filter ?? (hit as DataTab).filter, order: t.order ?? (hit as DataTab).order });
+      if (t.kind === "data") {
+        updateTab(hit.id, {
+          filter: t.filter ?? (hit as DataTab).filter,
+          order: t.order ?? (hit as DataTab).order,
+          page: t.page ?? (hit as DataTab).page,
+          objectKind: t.objectKind,
+          ...(t.size !== undefined ? { size: t.size } : {}),
+          ...(t.projection !== undefined ? { projection: t.projection } : {}),
+        });
+      } else if (t.kind === "ddl") {
+        updateTab(hit.id, { objectKind: t.objectKind });
+      }
       set({ activeId: hit.id });
       return hit.id;
     }
@@ -315,15 +327,15 @@ export function newConsole(ds: string, ns?: string[], text?: string) {
   return openTab({ kind: "console", ds, ns: ns && ns.length ? ns : defaultNS(d), ...(text !== undefined ? { text } : {}) });
 }
 
-export function addHistory(ds: string, text: string) {
-  set((s) => ({ history: [{ ds, text, time: Date.now() }, ...s.history.filter((h) => !(h.ds === ds && h.text === text))].slice(0, 500) }));
+export function addHistory(ds: string, text: string, ns?: string[]) {
+  set((s) => ({ history: [{ ds, ns, text, time: Date.now() }, ...s.history.filter((h) => !(h.ds === ds && h.text === text))].slice(0, 500) }));
 }
 
 /** Inserts text into the active console, or opens a new one. */
 export function insertIntoConsole(ds: string | undefined, text: string, ns?: string[]) {
   const s = get();
   const active = s.tabs.find((t) => t.id === s.activeId);
-  if (active?.kind === "console" && (!ds || active.ds === ds)) {
+  if (active?.kind === "console" && (!ds || active.ds === ds) && (!ns || active.ns.join("/") === ns.join("/"))) {
     updateTab(active.id, { text: active.text.replace(/\s*$/, "") + (active.text.trim() ? "\n\n" : "") + text });
     return;
   }
@@ -332,6 +344,9 @@ export function insertIntoConsole(ds: string | undefined, text: string, ns?: str
 }
 
 // ---------- Deep links: {base}/{tab}/{name@id}/{namespace…}/{object}?{state} ----------
+
+/** Object kinds restorable from a link; anything else falls back to the engine default. */
+const OBJECT_KINDS: string[] = ["table", "view", "matview", "routine", "trigger", "event", "sequence", "type", "collection", "rediskey"];
 
 export const basePath = new URL(document.baseURI).pathname.replace(/\/$/, "");
 
@@ -343,11 +358,13 @@ export function tabUrl(t: Tab): string {
   const q = new URLSearchParams();
   if (t.kind !== "console") {
     p += `/${enc(t.object)}`;
+    q.set("okind", t.objectKind);
     if (t.kind === "data") {
       if (t.filter) q.set("filter", t.filter);
       if (t.order) q.set("order", t.order);
       if (t.page) q.set("page", String(t.page + 1));
       if (t.size) q.set("size", String(t.size));
+      if (t.projection) q.set("projection", t.projection);
     }
   }
   const qs = q.toString();
@@ -376,12 +393,13 @@ function openFromUrl() {
   }
   const object = tail.slice(depth).join("/");
   if (!object) return;
-  const objectKind: NodeKind = d.engine === "redis" ? "rediskey" : d.engine === "mongodb" ? "collection" : "table";
+  const okind = q.get("okind");
+  const objectKind: NodeKind = OBJECT_KINDS.includes(okind ?? "") ? (okind as NodeKind) : d.engine === "redis" ? "rediskey" : d.engine === "mongodb" ? "collection" : "table";
   if (kind === "ddl") openTab({ kind: "ddl", ds: d.id, ns, object, objectKind });
   else {
     openTab({
       kind: "data", ds: d.id, ns, object, objectKind,
-      filter: q.get("filter") ?? "", order: q.get("order") ?? "", page: Math.max(0, Number(q.get("page") ?? 1) - 1),
+      filter: q.get("filter") ?? "", order: q.get("order") ?? "", projection: q.get("projection") ?? "", page: Math.max(0, Number(q.get("page") ?? 1) - 1),
       ...(q.get("size") ? { size: Number(q.get("size")) } : {}),
     });
   }
