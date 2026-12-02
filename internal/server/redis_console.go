@@ -115,9 +115,6 @@ func (ss *session) execRedis(ctx context.Context, req execReq) (execResp, error)
 			}
 		}
 		resp.Results = append(resp.Results, r)
-		if r.Error != "" && req.OnError != "skip" {
-			break
-		}
 	}
 	resp.NS = []string{strconv.Itoa(ss.rdb)}
 	if ss.ds.cluster {

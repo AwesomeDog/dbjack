@@ -32,10 +32,11 @@ type session struct {
 	rconn *redis.Conn
 	rdb   int
 
-	cmu    sync.Mutex
-	cancel func() string // cancels the running operation, returns a message
-	cur    *sqlConn      // connection used by the running operation
-	curDB  string
+	cmu      sync.Mutex
+	cancel   func() string // cancels the running operation, returns a message
+	canceled bool          // set when Stop is requested for the operation holding ss.mu
+	cur      *sqlConn      // connection used by the running operation
+	curDB    string
 }
 
 type sqlConn struct {
@@ -104,6 +105,7 @@ func (ss *session) run(r *http.Request, fn func(ctx context.Context) error) erro
 func (ss *session) setCancel(ctx context.Context, cancel context.CancelFunc) {
 	ss.cmu.Lock()
 	defer ss.cmu.Unlock()
+	ss.canceled = false
 	d := ss.ds
 	switch d.Engine {
 	case "mysql", "postgres":
@@ -151,11 +153,20 @@ func (ss *session) setCur(db string, c *sqlConn) {
 func (ss *session) cancelNow() string {
 	ss.cmu.Lock()
 	c := ss.cancel
+	if c != nil {
+		ss.canceled = true
+	}
 	ss.cmu.Unlock()
 	if c == nil {
 		return "nothing to cancel"
 	}
 	return c()
+}
+
+func (ss *session) wasCanceled() bool {
+	ss.cmu.Lock()
+	defer ss.cmu.Unlock()
+	return ss.canceled
 }
 
 func (s *server) reap() {

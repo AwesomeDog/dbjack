@@ -39,11 +39,15 @@ func (s *server) handleRunScript(w http.ResponseWriter, r *http.Request) {
 	}
 	var fails []failure
 	var count int64
+	var txOutcome string
 	stop := spec.OnError != "continue"
 	finish := func(err error) {
 		res := map[string]any{"statements": count, "errors": fails, "ms": time.Since(start).Milliseconds()}
 		if err != nil {
 			res["error"] = err.Error()
+		}
+		if txOutcome != "" {
+			res["txOutcome"] = txOutcome
 		}
 		writeJSON(w, res)
 	}
@@ -62,11 +66,22 @@ func (s *server) handleRunScript(w http.ResponseWriter, r *http.Request) {
 				cmd  *redis.Cmd
 			}
 			var batch []item
+			stopped := false
 			flush := func() error {
 				pipe := c.Pipeline()
 				for i := range batch {
 					args, err := redisArgs(batch[i].text)
-					if err != nil || len(args) == 0 {
+					if err != nil {
+						fails = append(fails, failure{batch[i].line, batch[i].text, "(error) ERR " + err.Error()})
+						stopped = true
+						continue
+					}
+					if len(args) == 0 {
+						continue
+					}
+					if blockedRedis[strings.ToUpper(args[0])] {
+						fails = append(fails, failure{batch[i].line, batch[i].text, "(error) " + strings.ToUpper(args[0]) + " is not supported in the console"})
+						stopped = true
 						continue
 					}
 					a := make([]any, len(args))
@@ -80,9 +95,7 @@ func (s *server) handleRunScript(w http.ResponseWriter, r *http.Request) {
 					count++
 					if it.cmd != nil && it.cmd.Err() != nil && !errors.Is(it.cmd.Err(), redis.Nil) {
 						fails = append(fails, failure{it.line, it.text, it.cmd.Err().Error()})
-						if stop {
-							return errors.New("stopped on error")
-						}
+						stopped = true
 					}
 				}
 				batch = batch[:0]
@@ -99,12 +112,23 @@ func (s *server) handleRunScript(w http.ResponseWriter, r *http.Request) {
 					if err := flush(); err != nil {
 						return err
 					}
+					if stopped && stop {
+						break
+					}
 				}
 			}
 			if err := sc.Err(); err != nil {
 				return err
 			}
-			return flush()
+			if len(batch) > 0 {
+				if err := flush(); err != nil {
+					return err
+				}
+			}
+			if stopped && stop {
+				return errors.New("stopped on error")
+			}
+			return nil
 		})
 		finish(err)
 		return
@@ -176,10 +200,17 @@ func (s *server) handleRunScript(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	if spec.SingleTx {
-		if runErr != nil || len(fails) > 0 && stop {
-			sc.endTx(context.Background(), d.Engine, false)
+		if runErr != nil || len(fails) > 0 {
+			if err := sc.endTx(context.Background(), d.Engine, false); err != nil {
+				txOutcome = "unknown"
+			} else {
+				txOutcome = "rolledback"
+			}
 		} else if err := sc.endTx(ctx, d.Engine, true); err != nil {
 			runErr = err
+			txOutcome = "unknown"
+		} else {
+			txOutcome = "committed"
 		}
 	}
 	finish(runErr)

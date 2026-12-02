@@ -124,6 +124,9 @@ func (ss *session) execSQL(ctx context.Context, req execReq) (execResp, error) {
 	}
 	resp := execResp{Results: []result{}}
 	for _, st := range stmts {
+		if ss.wasCanceled() {
+			break
+		}
 		var rs []result
 		if req.Mode == "plan" || req.Mode == "analyse" {
 			if rs, err = ss.explainStmt(ctx, c, st, req.Mode, req.PageSize); err != nil {
@@ -144,7 +147,7 @@ func (ss *session) execSQL(ctx context.Context, req execReq) (execResp, error) {
 		if failed && req.OnError != "skip" {
 			break
 		}
-		if ctx.Err() != nil {
+		if ctx.Err() != nil || ss.wasCanceled() {
 			break
 		}
 	}

@@ -286,6 +286,7 @@ export function ConsoleEditor({ tab, d }: { tab: ConsoleTab; d: DataSource }) {
             <DM.Item onSelect={() => run("current")}>Execute Statement / Selection<span className="ml-auto pl-4 text-[11px] opacity-60">⌘⏎</span></DM.Item>
             <DM.Item onSelect={() => run("all")}>Execute All<span className="ml-auto pl-4 text-[11px] opacity-60">⇧⌘⏎</span></DM.Item>
             <DM.Item checked={tab.onError === "skip"} onSelect={() => updateTab(tab.id, { onError: tab.onError === "skip" ? "stop" : "skip" })}>Continue on Error</DM.Item>
+            {e === "redis" && <DM.Label>Redis: one pipeline batch — errors never stop later commands in it</DM.Label>}
             {e !== "redis" && <DM.Item onSelect={executeToFile}>Execute to File…</DM.Item>}
             {e !== "redis" && (
               <>

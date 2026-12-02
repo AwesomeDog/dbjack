@@ -14,10 +14,11 @@ export function RunScriptDialog({ ds, ns }: Extract<DialogState, { kind: "runScr
     if (!file) return;
     closeDialog();
     try {
-      const r = await upload<{ statements: number; errors: { line: number; statement: string; error: string }[] | null; ms: number; error?: string }>("runscript", { ds, ns, onError, singleTx: single }, file, `Run ${file.name}`);
+      const r = await upload<{ statements: number; errors: { line: number; statement: string; error: string }[] | null; ms: number; error?: string; txOutcome?: "committed" | "rolledback" | "unknown" }>("runscript", { ds, ns, onError, singleTx: single }, file, `Run ${file.name}`);
       const errs = r.errors ?? [];
+      const txNote = r.txOutcome === "committed" ? " — committed" : r.txOutcome === "rolledback" ? " — rolled back" : r.txOutcome === "unknown" ? " — transaction outcome unknown" : "";
       log([
-        { kind: errs.length || r.error ? "warn" : "info", text: `Run ${file.name}: ${r.statements.toLocaleString()} statement(s) in ${r.ms} ms, ${errs.length} error(s)${single ? (errs.length && onError === "stop" ? " — rolled back" : " — committed") : ""}` },
+        { kind: errs.length || r.error ? "warn" : "info", text: `Run ${file.name}: ${r.statements.toLocaleString()} statement(s) in ${r.ms} ms, ${errs.length} error(s)${txNote}` },
         ...errs.slice(0, 50).map((e) => ({ kind: "error" as const, text: `line ${e.line}: ${e.error}\n  ${e.statement}` })),
         ...(r.error && !errs.length ? [{ kind: "error" as const, text: r.error }] : []),
       ]);
@@ -39,6 +40,8 @@ export function RunScriptDialog({ ds, ns }: Extract<DialogState, { kind: "runScr
         <label className="flex items-center gap-2"><input type="radio" checked={onError === "continue"} onChange={() => setOnError("continue")} />Continue on error</label>
         {isSql(d.engine) && <label className="mt-1 flex items-center gap-2"><input type="checkbox" checked={single} onChange={(ev) => setSingle(ev.target.checked)} />Run in a single transaction</label>}
       </div>
+      {d.engine === "redis" && <div className="mt-3 text-[12px] text-muted">Redis commands are pipelined: Stop on error takes effect at the end of the current batch (up to 1000 commands); every command in that batch is reported.</div>}
+      {isSql(d.engine) && single && onError === "continue" && <div className="mt-3 text-[12px] text-muted">In a single transaction, any error rolls back the whole script; Continue on error only reports the remaining errors.</div>}
       <div className="mt-4 text-[12px] text-muted">To run pasted text, use a Query Console.</div>
     </Modal>
   );
