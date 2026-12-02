@@ -70,7 +70,7 @@ func (s *server) session(id, dsID string) (*session, *dataSource, error) {
 
 func (ss *session) close() {
 	for _, c := range ss.conns {
-		c.Close()
+		c.Raw(func(any) error { return driver.ErrBadConn })
 	}
 	ss.conns = map[string]*sqlConn{}
 	if ss.rconn != nil {
