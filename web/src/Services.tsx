@@ -202,11 +202,24 @@ function ResultView({ r, tabId, ds, onPatch }: { r: ResultTab; tabId: string; ds
         return;
       }
       log(res.statements.map((s) => ({ kind: "stmt" as const, text: `${r.edit!.ns.join(".")}> ${s}` })));
-      const rows = (r.rows ?? []).map((row, ri) => row.map((v, ci) => pending.edits[`${ri}:${ci}`] ?? v)).filter((_, ri) => !pending.deleted.includes(ri));
-      onPatch({ rows: [...rows, ...pending.added] });
-      useStore.setState((s) => ({ txOpen: { ...s.txOpen, [tabId]: res.txOpen } }));
       setPending(EMPTY_PENDING);
-      setStatus(`${res.statements.length} change(s) submitted`);
+      useStore.setState((s) => ({ txOpen: { ...s.txOpen, [tabId]: res.txOpen } }));
+      // Re-read the real rows: local edits can differ from what the database stored.
+      let fresh: ResultTab | null = null;
+      try {
+        fresh = await api<ResultTab>("fetch", { session, ds, ns: r.ns, statement: r.statement, offset: 0, limit: r.rows?.length || pageSize });
+        if (fresh.error) throw new Error(fresh.error);
+      } catch (err) {
+        fresh = null;
+        log([{ kind: "error", text: `Refresh after submit failed: ${(err as Error).message}` }]);
+      }
+      if (fresh) {
+        onPatch({ columns: fresh.columns ?? r.columns, rows: fresh.rows ?? [], hasMore: !!fresh.hasMore, edit: fresh.edit });
+        setStatus(`${res.statements.length} change(s) submitted`);
+      } else {
+        onPatch({ edit: undefined });
+        setStatus("Submitted — re-run the query to see current values");
+      }
     } catch (err) {
       log([{ kind: "error", text: (err as Error).message }]);
       setStatus("Submit failed — see Output");

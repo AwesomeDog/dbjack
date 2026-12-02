@@ -491,17 +491,42 @@ func (s *server) handleDataCell(w http.ResponseWriter, r *http.Request) {
 }
 
 // editTarget makes console results of "SELECT … FROM one_table …" editable when the key columns are present.
-var simpleSelectRe = regexp.MustCompile(`(?is)^\s*select\s+(?:.+?)\s+from\s+((?:[\w$]+|\x60[^\x60]+\x60|"[^"]+"|\[[^\]]+\])(?:\.(?:[\w$]+|\x60[^\x60]+\x60|"[^"]+"|\[[^\]]+\]))?)(?:\s+(?:as\s+)?(\w+))?\s*(?:where\b.*|order\s+by\b.*|limit\b.*|offset\b.*|fetch\b.*)?$`)
+// The SELECT list must prove that every result column is that physical column: aliases and expressions stay read-only.
+var simpleSelectRe = regexp.MustCompile(`(?is)^\s*select\s+(.+?)\s+from\s+((?:[\w$]+|\x60[^\x60]+\x60|"[^"]+"|\[[^\]]+\])(?:\.(?:[\w$]+|\x60[^\x60]+\x60|"[^"]+"|\[[^\]]+\]))?)(?:\s+(?:as\s+)?(\w+))?\s*(?:where\b.*|order\s+by\b.*|limit\b.*|offset\b.*|fetch\b.*)?$`)
 
 var complexRe = regexp.MustCompile(`(?i)\b(join|group\s+by|union|distinct|having|intersect|except)\b|,\s*[\w\x60"]+\s*(where|$)`)
 
+var starRe = regexp.MustCompile(`(?i)^\s*(?:(?:[\w$]+|\x60[^\x60]+\x60|"[^"]+"|\[[^\]]+\])\s*\.\s*)?\*\s*$`)
+
+var plainColRe = regexp.MustCompile(`(?i)^\s*(?:(?:[\w$]+|\x60[^\x60]+\x60|"[^"]+"|\[[^\]]+\])\s*\.\s*)?([\w$]+|\x60[^\x60]+\x60|"[^"]+"|\[[^\]]+\])\s*$`)
+
 func (ss *session) editTarget(ctx context.Context, c *sqlConn, text string, cols []column) *editTarget {
 	m := simpleSelectRe.FindStringSubmatch(text)
-	if m == nil || complexRe.MatchString(text[strings.Index(strings.ToLower(text), "from"):]) {
+	if m == nil || complexRe.MatchString(text) {
 		return nil
 	}
-	parts := strings.Split(m[1], ".")
 	d := ss.ds
+	// Without a plain SELECT list, a result column name can be an alias for any expression.
+	if list := strings.TrimSpace(m[1]); !starRe.MatchString(list) {
+		items := strings.Split(list, ",")
+		if len(items) != len(cols) {
+			return nil
+		}
+		for i, item := range items {
+			p := plainColRe.FindStringSubmatch(item)
+			if p == nil {
+				return nil
+			}
+			name := strings.Trim(p[1], "\x60\"[]")
+			if d.Engine == "oracle" && !strings.HasPrefix(p[1], "\"") {
+				name = strings.ToUpper(name)
+			}
+			if name != cols[i].Name {
+				return nil
+			}
+		}
+	}
+	parts := strings.Split(m[2], ".")
 	for i, p := range parts {
 		if d.Engine == "oracle" && !strings.HasPrefix(p, "\"") {
 			p = strings.ToUpper(p) // unquoted Oracle names are stored in upper case

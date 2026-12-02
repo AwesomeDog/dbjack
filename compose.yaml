@@ -117,4 +117,4 @@ services:
       DBJACK_DATASOURCE_ORA: "oracle://app:dbjack@oracle:1521/FREEPDB1"
       DBJACK_DATASOURCE_SEARCH: "http://elastic:dbjack@elasticsearch:9200"
     ports:
-      - "127.0.0.1:1618:1618"
+      - "1618:1618"
