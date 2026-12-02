@@ -1,4 +1,4 @@
-import { Command } from "cmdk";
+import { Command, defaultFilter } from "cmdk";
 import { Search } from "lucide-react";
 import { Dialog } from "radix-ui";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
@@ -89,6 +89,9 @@ export function SearchEverywhere() {
     return out;
   }, [datasources, names, tree, redisScan, separator, custom, active?.id, activeDs?.id, settings]); // eslint-disable-line react-hooks/exhaustive-deps
   const loading = Object.values(names).some((v) => v === "loading");
+  // cmdk only scores mounted items, so match the full catalog before taking the Top N.
+  const value = (i: SearchItem) => `${i.label} ${i.detail ?? ""} ${i.key}`;
+  const score = (i: SearchItem) => defaultFilter(value(i), q, []);
 
   return (
     <Dialog.Root open onOpenChange={(o) => !o && close()}>
@@ -107,8 +110,8 @@ export function SearchEverywhere() {
               <Command.Empty className="p-4 text-muted">Nothing found</Command.Empty>
               {(["Objects", "Actions", "Live Templates"] as const).map((g) => (
                 <Command.Group key={g} heading={g} className="[&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:py-1 [&_[cmdk-group-heading]]:text-[11px] [&_[cmdk-group-heading]]:text-muted">
-                  {items.filter((i) => i.group === g).slice(0, q ? 300 : g === "Objects" ? 10 : 30).map((i) => (
-                    <Command.Item key={i.key} value={`${i.label} ${i.detail ?? ""} ${i.key}`} onSelect={() => { close(); i.run(); }} className="flex h-7 cursor-default items-center gap-2 rounded px-2 data-[selected=true]:bg-accent data-[selected=true]:text-accent-fg">
+                  {items.filter((i) => i.group === g && (!q || score(i) > 0)).sort((a, b) => (q ? score(b) - score(a) : 0)).slice(0, q ? 300 : g === "Objects" ? 10 : 30).map((i) => (
+                    <Command.Item key={i.key} value={value(i)} onSelect={() => { close(); i.run(); }} className="flex h-7 cursor-default items-center gap-2 rounded px-2 data-[selected=true]:bg-accent data-[selected=true]:text-accent-fg">
                       {i.icon}
                       <span className={cn("truncate", g === "Live Templates" && "font-mono")}>{i.label}</span>
                       {i.detail && <span className="ml-auto truncate pl-4 text-[12px] opacity-60">{i.detail}</span>}
