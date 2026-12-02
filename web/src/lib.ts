@@ -54,6 +54,7 @@ export interface Message {
 export interface Result {
   statement: string;
   line: number;
+  ns?: string[];
   columns?: Column[];
   rows?: Cell[][];
   docs?: unknown[];

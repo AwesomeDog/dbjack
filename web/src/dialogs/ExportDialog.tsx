@@ -132,7 +132,7 @@ export function ExportDialogView(p: ExportSpec) {
         <div className="text-muted">Output</div>
         <div>{multi ? <span>One file per object, packed into a zip</span> : <label className="flex items-center gap-1.5"><input type="checkbox" checked={gzip} onChange={(ev) => setGzip(ev.target.checked)} />Compress with gzip</label>}</div>
       </div>
-      <div className="mt-4 rounded-md bg-hover/60 p-2.5 text-[12px] text-muted">The file streams through the browser's download manager; progress and cancel live there. {p.query ? "The complete result is written, not only fetched rows." : ""}</div>
+      <div className="mt-4 rounded-md bg-hover/60 p-2.5 text-[12px] text-muted">The file streams through the browser's download manager; progress and cancel live there. {p.query ? (p.title === "Execute to File" ? "The statement is executed and the complete result is written." : "The query is re-executed and the complete, current result is written; it may differ from the rows shown in the grid.") : ""}</div>
     </Modal>
   );
 }

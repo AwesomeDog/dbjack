@@ -145,7 +145,9 @@ func (ss *session) execMongo(ctx context.Context, req execReq) (execResp, error)
 		return resp, nil
 	}
 	for _, st := range stmts {
+		ns := []string{ss.mdb}
 		r := ss.mongoRun(ctx, c, st, req.PageSize, 0, req.Mode)
+		r.NS = ns
 		resp.Results = append(resp.Results, r)
 		if r.Error != "" && req.OnError != "skip" || ctx.Err() != nil {
 			break

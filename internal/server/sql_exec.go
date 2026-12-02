@@ -32,6 +32,7 @@ type column struct {
 type result struct {
 	Statement   string      `json:"statement"`
 	Line        int         `json:"line"`
+	NS          []string    `json:"ns,omitempty"`
 	Columns     []column    `json:"columns,omitempty"`
 	Rows        [][]any     `json:"rows,omitempty"`
 	Docs        []any       `json:"docs,omitempty"`
@@ -123,6 +124,7 @@ func (ss *session) execSQL(ctx context.Context, req execReq) (execResp, error) {
 		return execResp{}, err
 	}
 	resp := execResp{Results: []result{}}
+	ns := req.NS
 	for _, st := range stmts {
 		if ss.wasCanceled() {
 			break
@@ -138,7 +140,15 @@ func (ss *session) execSQL(ctx context.Context, req execReq) (execResp, error) {
 		} else {
 			rs = ss.execStmt(ctx, c, st, st.Text, 0, req.PageSize)
 		}
+		for i := range rs {
+			rs[i].NS = ns
+		}
 		resp.Results = append(resp.Results, rs...)
+		// A statement in the batch can switch database / schema for the following ones.
+		word, low := firstWord(st.Text), strings.ToLower(st.Text)
+		if word == "USE" || strings.Contains(low, "search_path") || strings.Contains(low, "current_schema") {
+			ns = ss.currentNS(ctx, c)
+		}
 		failed := len(rs) > 0 && rs[len(rs)-1].Error != ""
 		if failed && isBadConn(rs[len(rs)-1].Error) {
 			ss.dropConn(ss.db)

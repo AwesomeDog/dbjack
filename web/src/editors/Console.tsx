@@ -196,7 +196,7 @@ export function ConsoleEditor({ tab, d }: { tab: ConsoleTab; d: DataSource }) {
         else lines.push({ kind: "info", text: `${r.tag ? r.tag + " " : ""}completed in ${r.ms} ms` });
         if (r.columns?.length || r.docs || r.hasReply) {
           const title = r.statement.replace(/\s+/g, " ").slice(0, 28);
-          tabs.push({ ...r, id: `r${++resultSeq}`, title: tabs.length || resp.results.length > 1 ? title : title, view: defaultView(r), ns: resp.ns ?? tab.ns });
+          tabs.push({ ...r, id: `r${++resultSeq}`, title: tabs.length || resp.results.length > 1 ? title : title, view: defaultView(r), ns: r.ns ?? resp.ns ?? tab.ns });
         }
       }
       log(lines);

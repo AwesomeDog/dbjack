@@ -179,13 +179,20 @@ function ResultView({ r, tabId, ds, onPatch }: { r: ResultTab; tabId: string; ds
 
   const fetchMore = async (all: boolean) => {
     if (all && !(await confirmAsk("Fetching all rows loads the complete result into the browser.\n\nFor large results use Execute to File instead, which streams to a file.", "Fetch All"))) return;
+    if (pendingCount(pending)) {
+      if (!(await confirmAsk("Re-running the query replaces the rows in this grid and discards pending edits. Continue?", "Re-run"))) return;
+      setPending(EMPTY_PENDING);
+    }
     setFetching(true);
     try {
-      const offset = r.docs ? r.docs.length : r.rows?.length ?? 0;
-      const more = await api<ResultTab>("fetch", { session, ds, ns: r.ns, statement: r.statement, offset, limit: all ? -1 : pageSize });
+      const count = r.docs ? r.docs.length : r.rows?.length ?? 0;
+      // Fetch re-executes the query: take one consistent snapshot from row 0 instead of
+      // appending rows of a different execution to what is already shown.
+      const more = await api<ResultTab>("fetch", { session, ds, ns: r.ns, statement: r.statement, offset: 0, limit: all ? -1 : count + pageSize });
       if (more.error) throw new Error(more.error);
-      if (r.docs) onPatch({ docs: [...r.docs, ...(more.docs ?? [])], hasMore: !!more.hasMore });
-      else onPatch({ rows: [...(r.rows ?? []), ...(more.rows ?? [])], hasMore: !!more.hasMore });
+      if (r.docs) onPatch({ docs: more.docs ?? [], hasMore: !!more.hasMore });
+      else onPatch({ columns: more.columns ?? r.columns, rows: more.rows ?? [], hasMore: !!more.hasMore, edit: more.edit });
+      setStatus("Query re-run — grid replaced");
     } catch (err) {
       setStatus((err as Error).message);
     }
@@ -253,10 +260,10 @@ function ResultView({ r, tabId, ds, onPatch }: { r: ResultTab; tabId: string; ds
             {count.toLocaleString()}{r.hasMore ? "+" : ""} {r.docs ? "documents" : "rows"}{filter ? ` · ${order.length.toLocaleString()} shown` : ""} · {r.ms} ms
           </span>
         )}
-        {r.hasMore && (
+        {r.hasMore && !r.explain && (
           <>
-            <button disabled={fetching} className="text-[12px] text-accent hover:underline" onClick={() => fetchMore(false)}>Fetch next page</button>
-            <button disabled={fetching} className="text-[12px] text-accent hover:underline" onClick={() => fetchMore(true)}>Fetch all</button>
+            <button disabled={fetching} title="Re-runs the query and replaces the rows shown; shown data may change" className="text-[12px] text-accent hover:underline" onClick={() => fetchMore(false)}>Re-run &amp; fetch more</button>
+            <button disabled={fetching} title="Re-runs the query and loads the complete result" className="text-[12px] text-accent hover:underline" onClick={() => fetchMore(true)}>Re-run &amp; fetch all</button>
           </>
         )}
         {editable && (
@@ -271,7 +278,7 @@ function ResultView({ r, tabId, ds, onPatch }: { r: ResultTab; tabId: string; ds
         <div className="flex-1" />
         <span className="max-w-96 truncate font-mono text-[11.5px] text-muted" title={r.statement}>{r.statement}</span>
         <IconButton title={r.pinned ? "Unpin Tab" : "Pin Tab"} active={r.pinned} onClick={() => onPatch({ pinned: !r.pinned })}><Pin /></IconButton>
-        {(r.columns?.length || r.docs) && r.refetchable !== false && (
+        {(r.columns?.length || r.docs) && r.refetchable !== false && !r.explain && (
           <IconButton title="Export Data (complete result)" onClick={() => openDialog({ kind: "export", ds, ns: r.ns, objects: [], query: r.statement, session, table: r.edit?.object, title: "Export Result" })}><FileDown /></IconButton>
         )}
       </div>
