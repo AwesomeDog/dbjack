@@ -1,7 +1,6 @@
-# Test databases with sample data for dbjack.
-#   docker compose up -d                                  # start (fresh data after every "down")
-#   go run ./cmd/dbjack --config testdata/dbjack.yaml     # connect to all of them
-#   docker compose down                                   # stop and drop the data
+# Test:     docker compose up -d && go run ./cmd/dbjack --config testdata/dbjack.yaml
+# Showcase: docker compose --profile showcase up -d   # http://127.0.0.1:1618
+# Stop:     docker compose down -v
 name: dbjack-test
 
 services:
@@ -20,6 +19,10 @@ services:
       POSTGRES_DB: app
     ports: ["15432:5432"]
     volumes: ["./testdata/postgres.sql:/docker-entrypoint-initdb.d/seed.sql:ro"]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d app"]
+      interval: 2s
+      retries: 30
 
   mongo:
     image: mongo:7
@@ -96,3 +99,22 @@ services:
       elasticsearch: { condition: service_healthy }
     volumes: ["./testdata/elasticsearch.ndjson:/seed.ndjson:ro"]
     entrypoint: ["curl", "-sf", "-u", "elastic:dbjack", "-o", "/dev/null", "-XPOST", "elasticsearch:9200/_bulk?refresh=true", "-H", "Content-Type: application/x-ndjson", "--data-binary", "@/seed.ndjson"]
+
+  dbjack:
+    profiles: ["showcase"]
+    image: ghcr.io/awesomedog/dbjack:latest
+    depends_on: [mysql, postgres, mongo, redis, sqlserver, oracle, elasticsearch]
+    volumes: ["./testdata:/data/testdata"]
+    environment:
+      DBJACK_LISTEN: 0.0.0.0:1618
+      DBJACK_DATASOURCE_SHOP: "mysql://root:dbjack@mysql:3306/shop"
+      DBJACK_DATASOURCE_APP: "postgres://postgres:dbjack@postgres:5432/app?sslmode=disable"
+      DBJACK_DATASOURCE_ANALYTICS: "postgres://postgres:dbjack@postgres:5432/analytics?sslmode=disable"
+      DBJACK_DATASOURCE_LOCAL: "file:testdata/app.db"
+      DBJACK_DATASOURCE_EVENTS: "mongodb://mongo:27017/shop"
+      DBJACK_DATASOURCE_CACHE: "redis://redis:6379/0"
+      DBJACK_DATASOURCE_MSSQL: "sqlserver://sa:Dbjack_123@sqlserver:1433?database=shop&TrustServerCertificate=true"
+      DBJACK_DATASOURCE_ORA: "oracle://app:dbjack@oracle:1521/FREEPDB1"
+      DBJACK_DATASOURCE_SEARCH: "http://elastic:dbjack@elasticsearch:9200"
+    ports:
+      - "127.0.0.1:1618:1618"

@@ -243,6 +243,8 @@ v=v1.2.3 && git tag -a "$v" -m "Release $v" && git push origin "$v"
 
 `compose.yaml` starts MySQL, PostgreSQL, SQLite, MongoDB, Redis, SQL Server, Oracle and Elasticsearch with seeded sample data; `testdata/dbjack.yaml` points dbjack at all of them.
 
+One-command showcase (all eight engines, dbjack included): `docker compose --profile showcase up -d` → <http://127.0.0.1:1618> → `docker compose down -v`.
+
 ## Documentation
 
 - [Product requirements and full specification](docs/specs/prd.md) — the canonical reference, including the engine capability matrix, configuration lookup order, deep-link format and embedding examples
