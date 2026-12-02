@@ -162,6 +162,9 @@ func (d *dataSource) exportMongoQuery(ctx context.Context, w io.Writer, spec exp
 	if err != nil {
 		return err
 	}
+	if len(ms) > 1 && (spec.Format == "json" || spec.Format == "csv") {
+		return fmt.Errorf("Execute to File: %s supports one result set only; select a single statement", spec.Format)
+	}
 	db := nsAt(spec.NS, 0)
 	for _, m := range ms {
 		op, err := buildMongoOp(m, db)

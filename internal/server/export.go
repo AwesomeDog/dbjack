@@ -163,6 +163,10 @@ func (s *server) handleExport(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Disposition", "attachment; filename=\""+strings.ReplaceAll(name, "\"", "_")+"\"")
 		return w
 	}
+	var bom []byte
+	if spec.BOM && spec.Format == "csv" {
+		bom = []byte("\xEF\xBB\xBF")
+	}
 	if single {
 		name := nsName
 		if len(objects) == 1 {
@@ -177,7 +181,7 @@ func (s *server) handleExport(w http.ResponseWriter, r *http.Request) {
 		}
 		var out io.Writer
 		var gz *gzip.Writer
-		lazy := &lazyWriter{open: func() io.Writer {
+		lazy := &lazyWriter{prefix: bom, open: func() io.Writer {
 			out = start(name)
 			if spec.Gzip {
 				gz = gzip.NewWriter(out)
@@ -190,9 +194,6 @@ func (s *server) handleExport(w http.ResponseWriter, r *http.Request) {
 			obj = objects[0]
 		}
 		err := d.exportObject(ctx, lazy, spec, obj, objects)
-		if gz != nil {
-			gz.Close()
-		}
 		if err != nil {
 			if !started && !lazy.opened {
 				exportFail(w, err)
@@ -203,20 +204,29 @@ func (s *server) handleExport(w http.ResponseWriter, r *http.Request) {
 				fmt.Fprintf(lazy, "\n-- ERROR: %s\n", err)
 			}
 		}
+		if gz != nil {
+			gz.Close()
+		}
 		if !lazy.opened {
 			start(name)
+		}
+		if err != nil {
+			if f, ok := w.(http.Flusher); ok {
+				f.Flush() // send the partial file and its error marker before aborting
+			}
+			// An incomplete chunked response makes the browser mark the download as failed.
+			panic(http.ErrAbortHandler)
 		}
 		return
 	}
 	out := start(nsName + ".zip")
 	zw := zip.NewWriter(out)
-	defer zw.Close()
 	for _, obj := range objects {
 		f, err := zw.Create(obj + "." + ext)
 		if err != nil {
 			return
 		}
-		if err := d.exportObject(ctx, f, spec, obj, nil); err != nil {
+		if err := d.exportObject(ctx, &lazyWriter{prefix: bom, open: func() io.Writer { return f }}, spec, obj, nil); err != nil {
 			if ctx.Err() != nil {
 				return
 			}
@@ -224,11 +234,16 @@ func (s *server) handleExport(w http.ResponseWriter, r *http.Request) {
 			io.WriteString(ef, err.Error())
 		}
 	}
+	if err := zw.Close(); err != nil {
+		slog.Error("export zip close failed", "err", err)
+	}
 }
 
 // lazyWriter defers sending headers until the first byte, so early errors can still be reported.
+// prefix (the CSV BOM) is written on that first write, not before the query runs.
 type lazyWriter struct {
 	open   func() io.Writer
+	prefix []byte
 	w      io.Writer
 	opened bool
 }
@@ -236,6 +251,11 @@ type lazyWriter struct {
 func (l *lazyWriter) Write(p []byte) (int, error) {
 	if !l.opened {
 		l.w, l.opened = l.open(), true
+		if len(l.prefix) > 0 {
+			if _, err := l.w.Write(l.prefix); err != nil {
+				return 0, err
+			}
+		}
 	}
 	return l.w.Write(p)
 }
@@ -280,9 +300,6 @@ func (spec exportSpec) writer(w io.Writer, engine, table string) rowWriter {
 }
 
 func (d *dataSource) exportObject(ctx context.Context, w io.Writer, spec exportSpec, obj string, all []string) error {
-	if spec.BOM && spec.Format == "csv" {
-		w.Write([]byte("\xEF\xBB\xBF"))
-	}
 	switch d.Engine {
 	case "mongodb":
 		return d.exportMongo(ctx, w, spec, obj)
@@ -314,7 +331,11 @@ func (d *dataSource) exportObject(ctx context.Context, w io.Writer, spec exportS
 		}
 		cols = strings.Join(qc, ", ")
 	}
-	query := "SELECT " + cols + " FROM " + fullName(d.Engine, spec.NS, obj)
+	from := fullName(d.Engine, spec.NS, obj)
+	if d.Engine != "elasticsearch" {
+		from += " t" // sqlSelect and data/count use this alias; filters may reference t.col
+	}
+	query := "SELECT " + cols + " FROM " + from
 	if strings.TrimSpace(spec.Filter) != "" {
 		query += " WHERE " + spec.Filter
 	}
@@ -393,6 +414,9 @@ func (s *server) exportQuery(w http.ResponseWriter, r *http.Request, d *dataSour
 		name += ".gz"
 	}
 	lazy := &lazyWriter{}
+	if spec.BOM && spec.Format == "csv" {
+		lazy.prefix = []byte("\xEF\xBB\xBF")
+	}
 	var gz *gzip.Writer
 	lazy.open = func() io.Writer {
 		w.Header().Set("Content-Type", "application/octet-stream")
@@ -402,14 +426,6 @@ func (s *server) exportQuery(w http.ResponseWriter, r *http.Request, d *dataSour
 			return gz
 		}
 		return w
-	}
-	defer func() {
-		if gz != nil {
-			gz.Close()
-		}
-	}()
-	if spec.BOM && spec.Format == "csv" {
-		lazy.Write([]byte("\xEF\xBB\xBF"))
 	}
 	run := func(ctx context.Context) error {
 		if d.Engine == "mongodb" {
@@ -434,7 +450,19 @@ func (s *server) exportQuery(w http.ResponseWriter, r *http.Request, d *dataSour
 			table = "my_table"
 		}
 		pick := execReq{Text: spec.Query, Cursor: spec.Cursor, SelFrom: spec.SelFrom, SelTo: spec.SelTo, Mode: orDefault(spec.Mode, "all")}
-		for _, st := range chooseStatements(pick, d.Engine, func(t string) []stmt { return splitAll(t, d.Engine) }) {
+		stmts := chooseStatements(pick, d.Engine, func(t string) []stmt { return splitAll(t, d.Engine) })
+		if spec.Format == "json" || spec.Format == "csv" {
+			n := 0
+			for _, st := range stmts {
+				if queryWords[firstWord(st.Text)] {
+					n++
+				}
+			}
+			if n > 1 {
+				return fmt.Errorf("Execute to File: %s supports one result set only; select a single statement", spec.Format)
+			}
+		}
+		for _, st := range stmts {
 			if !queryWords[firstWord(st.Text)] {
 				if ss != nil {
 					if _, err := ss.conns[ss.db].ExecContext(ctx, st.Text); err != nil {
@@ -464,5 +492,15 @@ func (s *server) exportQuery(w http.ResponseWriter, r *http.Request, d *dataSour
 	}
 	if !lazy.opened {
 		lazy.Write(nil)
+	}
+	if gz != nil {
+		gz.Close()
+	}
+	if err != nil {
+		if f, ok := w.(http.Flusher); ok {
+			f.Flush() // send the partial file before aborting
+		}
+		// An incomplete chunked response makes the browser mark the download as failed.
+		panic(http.ErrAbortHandler)
 	}
 }
