@@ -11,6 +11,7 @@ import { Button, IconButton } from "../components/ui";
 
 export function DdlView({ tab, d }: { tab: DdlTab; d: DataSource }) {
   const theme = useStore((s) => s.settings.theme);
+  const version = useStore((s) => s.metaVersion);
   const [text, setText] = useState<string | null>(null);
   const [error, setError] = useState("");
   const load = () => {
@@ -18,7 +19,7 @@ export function DdlView({ tab, d }: { tab: DdlTab; d: DataSource }) {
     setError("");
     api<{ ddl: string }>("meta/ddl", { ds: d.id, ns: tab.ns, kind: tab.objectKind, object: tab.object }).then((r) => setText(r.ddl), (e) => setError(e.message));
   };
-  useEffect(load, [tab.object, tab.ns.join("/"), tab.objectKind]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(load, [tab.object, tab.ns.join("/"), tab.objectKind, version]); // eslint-disable-line react-hooks/exhaustive-deps
   const source = { mysql: "SHOW CREATE", postgres: "rebuilt from system catalogs", sqlite: "sqlite_schema.sql", sqlserver: "rebuilt from system catalogs", oracle: "DBMS_METADATA", elasticsearch: "index mapping", mongodb: "—", redis: "—" }[d.engine];
   return (
     <div className="flex h-full flex-col">

@@ -10,6 +10,7 @@ import type { RedisScan } from "./store";
 import {
   insertIntoConsole, invalidateTree, loadChildren, newConsole, nodeKey, openDialog, openTab, scanRedis, setStatus, useStore,
 } from "./store";
+import { insertTemplate } from "./editors/Console";
 import { CM, DM, IconButton, Input } from "./components/ui";
 
 const ENGINE_BADGE: Record<Engine, [string, string]> = {
@@ -328,7 +329,9 @@ async function sqlScript(d: DataSource, n: TreeNode, kind: "select" | "insert" |
   const cols = info.columns.map((c) => quoteIdent(e, c.name));
   if (kind === "select") return `SELECT ${cols.join(", ")}\nFROM ${q};\n`;
   const ins = info.columns.filter((c) => !c.generated && c.identity !== "a");
-  return `INSERT INTO ${q} (${ins.map((c) => quoteIdent(e, c.name)).join(", ")})\nVALUES (${ins.map(() => "?").join(", ")});\n`;
+  // $vN$ are Live Template fields, filled one by one with Tab in the console; the raw
+  // SQL executor has no parameter binding, so a driver-style ? would never be runnable.
+  return `INSERT INTO ${q} (${ins.map((c) => quoteIdent(e, c.name)).join(", ")})\nVALUES (${ins.map((_, i) => `$v${i + 1}$`).join(", ")});\n`;
 }
 
 function NodeMenu({ row, selected, rows, onRefresh }: { row: Row; selected: string[]; rows: Row[]; onRefresh: () => void }) {
@@ -373,7 +376,12 @@ function NodeMenu({ row, selected, rows, onRefresh }: { row: Row; selected: stri
   add(<CM.Item key="ref" onSelect={() => copyText(ref, `reference ${ref}`)}>Copy Reference</CM.Item>);
   if ((n.kind === "table" || n.kind === "view") && sql) {
     const script = (k: "select" | "insert" | "ddl" | "drop", to: "console" | "clip") =>
-      run(sqlScript(d, n, k).then((s) => { if (to === "console") insertIntoConsole(d.id, s, n.ns); else copyText(s, `${k.toUpperCase()} script`); }));
+      run(sqlScript(d, n, k).then((s) => {
+        if (to === "clip") return copyText(s, `${k.toUpperCase()} script`);
+        // An INSERT template carries $vN$ fields: insert it as a snippet so its values are fillable.
+        if (k === "insert") insertTemplate(d.id, s, n.ns);
+        else insertIntoConsole(d.id, s, n.ns);
+      }));
     add(
       <CM.Sub key="scripts" label="SQL Scripts">
         {(ro ? (["select", "ddl"] as const) : (["select", "insert", "ddl", "drop"] as const)).map((k) => (

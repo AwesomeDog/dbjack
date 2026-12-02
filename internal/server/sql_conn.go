@@ -269,11 +269,12 @@ func (ss *session) sqlConn(ctx context.Context, db string) (*sqlConn, error) {
 			return nil, err
 		}
 	case "sqlserver":
-		if err := c.QueryRowContext(ctx, "SELECT @@SPID, DB_NAME()").Scan(&sc.id, &sc.schema); err != nil {
+		// SCHEMA_NAME() is the login's real default schema; unqualified names resolve there,
+		// not necessarily to dbo. The schema in the UI only qualifies generated names.
+		if err := c.QueryRowContext(ctx, "SELECT @@SPID, DB_NAME(), COALESCE(SCHEMA_NAME(), 'dbo')").Scan(&sc.id, &sc.schema, &sc.sub); err != nil {
 			c.Close()
 			return nil, err
 		}
-		sc.sub = "dbo"
 	case "oracle":
 		if err := c.QueryRowContext(ctx, "SELECT SYS_CONTEXT('USERENV', 'SID'), SYS_CONTEXT('USERENV', 'CURRENT_SCHEMA') FROM DUAL").Scan(&sc.id, &sc.schema); err != nil {
 			c.Close()
@@ -360,10 +361,10 @@ func (ss *session) currentNS(ctx context.Context, c *sqlConn) []string {
 		}
 		return []string{db.String, c.schema}
 	case "sqlserver":
-		var db string
-		c.QueryRowContext(ctx, "SELECT DB_NAME()").Scan(&db)
+		var db, schema string
+		c.QueryRowContext(ctx, "SELECT DB_NAME(), COALESCE(SCHEMA_NAME(), 'dbo')").Scan(&db, &schema)
 		if db != c.schema {
-			c.schema, c.sub = db, "dbo"
+			c.schema, c.sub = db, schema
 		}
 		return []string{db, c.sub}
 	case "oracle":

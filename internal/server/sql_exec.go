@@ -154,8 +154,13 @@ func (ss *session) execSQL(ctx context.Context, req execReq) (execResp, error) {
 			ns = ss.currentNS(ctx, c)
 		}
 		failed := len(rs) > 0 && rs[len(rs)-1].Error != ""
-		if ddlWords[word] && !failed {
-			d.clearMeta()
+		// Reuse execStmt's classification, so the server cache and the Explorer
+		// invalidate on exactly the same statements.
+		for _, r := range rs {
+			if r.DDL && r.Error == "" {
+				d.clearMeta()
+				break
+			}
 		}
 		if failed && isBadConn(rs[len(rs)-1].Error) {
 			ss.dropConn(ss.db)
@@ -260,7 +265,10 @@ var returningRe = regexp.MustCompile(`(?i)\breturning\b|\boutput\s+(inserted|del
 func (ss *session) execStmt(ctx context.Context, c *sqlConn, st stmt, text string, skip, limit int) []result {
 	d := ss.ds
 	word := firstWord(text)
-	base := result{Statement: st.Text, Line: st.Line, DDL: ddlWords[word], Refetchable: refetchWords[firstWord(st.Text)]}
+	// DDL marks structural changes (Explorer refresh); TRUNCATE only removes rows,
+	// while SQL Server sp_rename is an EXEC with no DDL keyword.
+	ddl := (ddlWords[word] && word != "TRUNCATE") || strings.Contains(strings.ToLower(st.Text), "sp_rename")
+	base := result{Statement: st.Text, Line: st.Line, DDL: ddl, Refetchable: refetchWords[firstWord(st.Text)]}
 	start := time.Now()
 	fail := func(err error) []result {
 		r := base

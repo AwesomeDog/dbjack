@@ -29,12 +29,12 @@ export function jumpToLine(tabId: string, line: number) {
 /** Live Template text → CodeMirror snippet: $name$ variables become fields filled one by one with Tab. */
 const toSnippet = (text: string) => text.replace(/\$(\w+)\$/g, "${$1}");
 
-/** Inserts a Live Template at the caret of the active console of ds (or appends it to a console). */
-export function insertTemplate(ds: string, text: string) {
+/** Inserts a Live Template at the caret of the active console of ds (or opens one in ns). */
+export function insertTemplate(ds: string, text: string, ns?: string[]) {
   const s = useStore.getState();
   const active = s.tabs.find((t) => t.id === s.activeId);
   const v = active?.kind === "console" && active.ds === ds ? views.get(active.id) : undefined;
-  if (!v) return insertIntoConsole(ds, text);
+  if (!v) return insertIntoConsole(ds, text, ns);
   const { from, to } = v.state.selection.main;
   snippet(toSnippet(text))(v, null, from, to);
   requestAnimationFrame(() => v.focus());
@@ -53,6 +53,7 @@ const SQL_EXTRA = ["SELECT", "FROM", "WHERE", "GROUP BY", "ORDER BY", "LIMIT", "
 /** Table → columns for completion (SQL), or collection names (MongoDB), per data source and namespace. */
 function useSchemaNames(d: DataSource, ns: string[]) {
   const [schema, setSchema] = useState<Record<string, string[]>>({});
+  const version = useStore((s) => s.metaVersion);
   const key = d.id + "/" + ns.join("/");
   useEffect(() => {
     let live = true;
@@ -60,7 +61,7 @@ function useSchemaNames(d: DataSource, ns: string[]) {
     else if (d.engine === "mongodb")
       api<{ kind: string; name: string }[]>("meta/children", { ds: d.id, kind: "database", ns }).then((nodes) => live && setSchema(Object.fromEntries(nodes.map((n) => [n.name, []]))), () => {});
     return () => { live = false; };
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, version]); // eslint-disable-line react-hooks/exhaustive-deps
   return schema;
 }
 

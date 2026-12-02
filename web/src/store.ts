@@ -131,6 +131,8 @@ interface State {
   tree: Record<string, TreeNode[] | "loading" | { error: string }>;
   redisScan: Record<string, RedisScan>;
   names: Record<string, ObjName[] | "loading">;
+  /** Bumped whenever metadata is invalidated, so open editors reload their cached schema. */
+  metaVersion: number;
   selected: string[];
   output: OutputLine[];
   results: Record<string, ResultTab[]>;
@@ -170,6 +172,7 @@ export const useStore = create<State>()(
       tree: {},
       redisScan: {},
       names: {},
+      metaVersion: 0,
       selected: [],
       output: [],
       results: {},
@@ -244,6 +247,7 @@ export async function loadChildren(ds: string, n: TreeNode, force = false) {
 export function invalidateTree(ds: string) {
   const prefix = ds + "\u0001";
   set((s) => ({
+    metaVersion: s.metaVersion + 1,
     tree: Object.fromEntries(Object.entries(s.tree).filter(([k]) => !k.startsWith(prefix))),
     names: Object.fromEntries(Object.entries(s.names).filter(([k]) => k !== ds)),
   }));
