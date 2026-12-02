@@ -38,6 +38,8 @@ type dataSource struct {
 	uri *url.URL
 	raw string
 
+	infoCache sync.Map // table metadata key -> cachedInfo
+
 	mu      sync.Mutex
 	pools   map[string]*sql.DB // SQL engines; key = database ("" = URI default)
 	flavor  string             // "mariadb" for MariaDB

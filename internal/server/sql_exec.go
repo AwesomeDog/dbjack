@@ -139,6 +139,10 @@ func (ss *session) execSQL(ctx context.Context, req execReq) (execResp, error) {
 			}
 		} else {
 			rs = ss.execStmt(ctx, c, st, st.Text, 0, req.PageSize)
+			// Only console results need an editable target; the Data Editor resolves its own key.
+			if len(rs) == 1 && len(rs[0].Rows) > 0 && firstWord(st.Text) == "SELECT" && d.Engine != "elasticsearch" {
+				rs[0].Edit = ss.editTarget(ctx, c, st.Text, rs[0].Columns)
+			}
 		}
 		for i := range rs {
 			rs[i].NS = ns
@@ -150,6 +154,9 @@ func (ss *session) execSQL(ctx context.Context, req execReq) (execResp, error) {
 			ns = ss.currentNS(ctx, c)
 		}
 		failed := len(rs) > 0 && rs[len(rs)-1].Error != ""
+		if ddlWords[word] && !failed {
+			d.clearMeta()
+		}
 		if failed && isBadConn(rs[len(rs)-1].Error) {
 			ss.dropConn(ss.db)
 			break
@@ -364,9 +371,6 @@ func (ss *session) execStmt(ctx context.Context, c *sqlConn, st stmt, text strin
 	afterStmt(c, word, d.Engine)
 	if d.Engine == "mysql" && word != "SHOW" && len(out) > 0 {
 		out[len(out)-1].Messages = mysqlWarnings(ctx, c)
-	}
-	if len(out) == 1 && word == "SELECT" && len(out[0].Rows) > 0 && d.Engine != "elasticsearch" {
-		out[0].Edit = ss.editTarget(ctx, c, text, out[0].Columns)
 	}
 	return out
 }
@@ -631,6 +635,9 @@ func (s *server) handleFetch(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 		rs := ss.execStmt(ctx, c, stmt{Text: req.Statement, Line: 1}, req.Statement, req.Offset, req.Limit)
+		if len(rs) == 1 && len(rs[0].Rows) > 0 && firstWord(req.Statement) == "SELECT" && d.Engine != "elasticsearch" {
+			rs[0].Edit = ss.editTarget(ctx, c, req.Statement, rs[0].Columns)
+		}
 		res = rs[0]
 		return nil
 	})

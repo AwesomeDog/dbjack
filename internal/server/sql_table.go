@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"time"
 )
 
 type tableColumn struct {
@@ -111,7 +112,31 @@ func (s *server) handleTableInfo(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, info)
 }
 
+// Metadata is cached briefly to merge repeated introspections of one request and rapid
+// paging. DDL clears it immediately; other structure-changing endpoints rely on the TTL.
+const metaCacheTTL = 2 * time.Second
+
+type cachedInfo struct {
+	info *tableInfo
+	exp  time.Time
+}
+
+func (d *dataSource) clearMeta() {
+	d.infoCache.Range(func(k, _ any) bool {
+		d.infoCache.Delete(k)
+		return true
+	})
+}
+
 func (d *dataSource) tableInfo(ctx context.Context, ns []string, table string) (*tableInfo, error) {
+	key := strings.Join(ns, "\x1f") + "\x1f" + table
+	if v, ok := d.infoCache.Load(key); ok {
+		c := v.(cachedInfo)
+		if time.Now().Before(c.exp) {
+			return c.info, nil
+		}
+		d.infoCache.Delete(key)
+	}
 	p, err := d.pool(ctx, dbKey(d.Engine, ns))
 	if err != nil {
 		return nil, err
@@ -119,18 +144,22 @@ func (d *dataSource) tableInfo(ctx context.Context, ns []string, table string) (
 	t := &tableInfo{Options: map[string]string{}, Columns: []tableColumn{}, Indexes: []tableIndex{}, FKs: []tableFK{}, Checks: []tableCheck{}, Triggers: []tableTrigger{}}
 	switch d.Engine {
 	case "mysql":
-		return t, d.mysqlTableInfo(ctx, p, nsAt(ns, 0), table, t)
+		err = d.mysqlTableInfo(ctx, p, nsAt(ns, 0), table, t)
 	case "postgres":
-		return t, pgTableInfo(ctx, p, nsAt(ns, 1), table, t)
+		err = pgTableInfo(ctx, p, nsAt(ns, 1), table, t)
 	case "sqlserver":
-		return t, mssqlTableInfo(ctx, p, ns, table, t)
+		err = mssqlTableInfo(ctx, p, ns, table, t)
 	case "oracle":
-		return t, oraTableInfo(ctx, p, ns, table, t)
+		err = oraTableInfo(ctx, p, ns, table, t)
 	case "elasticsearch":
-		return t, esTableInfo(ctx, p, table, t)
+		err = esTableInfo(ctx, p, table, t)
 	default:
-		return t, sqliteTableInfo(ctx, p, ns, table, t)
+		err = sqliteTableInfo(ctx, p, ns, table, t)
 	}
+	if err == nil {
+		d.infoCache.Store(key, cachedInfo{t, time.Now().Add(metaCacheTTL)})
+	}
+	return t, err
 }
 
 var numericRe = regexp.MustCompile(`^-?\d+(\.\d+)?$`)
