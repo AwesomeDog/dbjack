@@ -225,7 +225,7 @@ export function ImportDialog({ ds, ns, table }: Extract<DialogState, { kind: "im
             ))}
           </div>
           <div className="mb-1 flex gap-1">
-            {(["source", "target", ...(ddl ? ["ddl"] : [])] as const).map((t) => <Button key={t} variant={tab === t ? "primary" : "ghost"} className="h-6 px-2 capitalize" onClick={() => setTab(t as typeof tab)}>{t === "ddl" ? "DDL" : `${t} preview`}</Button>)}
+            {(["source", "target", ...(ddl ? ["ddl"] : [])] as const).map((t) => <Button key={t} variant={tab === t ? "primary" : "ghost"} className="h-6 px-2 capitalize" onClick={() => setTab(t as typeof tab)}>{t === "ddl" ? "DDL" : t === "target" ? "mapped data preview" : `${t} preview`}</Button>)}
           </div>
           <div className="h-44 overflow-hidden rounded-md border border-line">
             {tab === "ddl" ? <CodeBox value={ddl} onChange={setDdlEdited} engine={e} height={176} /> : (

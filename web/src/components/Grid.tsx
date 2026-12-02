@@ -25,8 +25,12 @@ export function extract(fmt: Extractor, cols: string[], rows: Cell[][], table = 
 }
 
 export function copyText(text: string, what: string) {
-  navigator.clipboard?.writeText(text).catch(() => {});
-  setStatus(`Copied ${what} to clipboard`);
+  const p = navigator.clipboard?.writeText(text);
+  if (!p) {
+    setStatus("Clipboard unavailable — copy manually (HTTPS or localhost required)");
+    return;
+  }
+  p.then(() => setStatus(`Copied ${what} to clipboard`), () => setStatus(`Copy failed — ${what} not copied`));
 }
 
 function TypeIcon({ col }: { col: Column }) {
