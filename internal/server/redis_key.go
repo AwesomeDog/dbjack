@@ -1,12 +1,11 @@
 package server
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
-	"sort"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/redis/go-redis/v9"
@@ -126,12 +125,8 @@ func (s *server) handleRedisKey(w http.ResponseWriter, r *http.Request) {
 				return err
 			}
 			for _, m := range msgs {
-				var fields []string
-				for k, v := range m.Values {
-					fields = append(fields, fmt.Sprintf("%s=%v", k, v))
-				}
-				sort.Strings(fields)
-				members = append(members, []any{m.ID, strings.Join(fields, " ")})
+				b, _ := json.Marshal(m.Values)
+				members = append(members, []any{m.ID, string(b)})
 			}
 			if len(msgs) == req.Count {
 				next = msgs[len(msgs)-1].ID
@@ -184,6 +179,15 @@ func (s *server) handleRedisSubmit(w http.ResponseWriter, r *http.Request) {
 	var cmds []string
 	tomb := "__dbjack_deleted__" + strconv.FormatInt(time.Now().UnixNano(), 36)
 	err := d.withDB(ctx, req.DB, func(c redis.Cmdable) error {
+		// List edits are addressed by index: check the original value before writing.
+		for _, o := range req.Ops {
+			if o.Op != "lset" && o.Op != "lrem" {
+				continue
+			}
+			if got, err := c.LIndex(ctx, req.Key, o.Index).Result(); err != nil || got != o.Old {
+				return fmt.Errorf("list index %d no longer holds %q (found %q): reload and retry", o.Index, o.Old, got)
+			}
+		}
 		_, err := c.TxPipelined(ctx, func(p redis.Pipeliner) error {
 			k := req.Key
 			for _, o := range req.Ops {

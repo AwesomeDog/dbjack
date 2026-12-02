@@ -84,7 +84,7 @@ export function RedisKeyEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
       if (pending.deleted.includes(r) || r >= members.length) continue;
       const orig = members[r];
       if (t === "hash") ops.push({ op: "hset", old: str(orig[0]), field: str(getCell(r, 0)), value: str(getCell(r, 1)) });
-      if (t === "list") ops.push({ op: "lset", index: Number(orig[0]), value: str(getCell(r, 1)) });
+      if (t === "list") ops.push({ op: "lset", index: Number(orig[0]), old: str(orig[1]), value: str(getCell(r, 1)) });
       if (t === "set") ops.push({ op: "sadd", old: str(orig[0]), value: str(getCell(r, 0)) });
       if (t === "zset") ops.push({ op: "zadd", old: str(orig[0]), value: str(getCell(r, 0)), score: Number(getCell(r, 1)) });
     }
@@ -95,13 +95,23 @@ export function RedisKeyEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
       if (t === "list") ops.push({ op: "rpush", value: str(getCell(r, 1)) });
       if (t === "set") ops.push({ op: "sadd", value: str(getCell(r, 0)) });
       if (t === "zset") ops.push({ op: "zadd", value: str(getCell(r, 0)), score: Number(getCell(r, 1)) || 0 });
-      if (t === "stream") ops.push({ op: "xadd", fields: str(getCell(r, 1)).split(/\s+/).filter(Boolean).map((p) => p.split("=")) });
+      if (t === "stream") {
+        let fields: string[][] = [];
+        try {
+          const obj: unknown = JSON.parse(str(getCell(r, 1)) || "{}");
+          if (!obj || typeof obj !== "object" || Array.isArray(obj)) throw new Error("not an object");
+          fields = Object.entries(obj).map(([k, v]) => [k, String(v)]);
+        } catch {
+          throw new Error('Stream fields must be a JSON object, e.g. {"field":"value"}');
+        }
+        ops.push({ op: "xadd", fields });
+      }
     });
     for (const r of [...pending.deleted].sort((a, b) => b - a)) {
       if (r >= members.length) continue;
       const orig = members[r];
       if (t === "hash") ops.push({ op: "hdel", field: str(orig[0]) });
-      if (t === "list") ops.push({ op: "lrem", index: Number(orig[0]) });
+      if (t === "list") ops.push({ op: "lrem", index: Number(orig[0]), old: str(orig[1]) });
       if (t === "set") ops.push({ op: "srem", value: str(orig[0]) });
       if (t === "zset") ops.push({ op: "zrem", value: str(orig[0]) });
       if (t === "stream") ops.push({ op: "xdel", value: str(orig[0]) });
@@ -131,10 +141,10 @@ export function RedisKeyEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
               <input value={match} onChange={(e) => setMatch(e.target.value || "*")} onKeyDown={(e) => e.key === "Enter" && load()} className="h-6 flex-1 rounded bg-transparent px-1 outline-none focus:bg-editor" />
             </div>
           )}
-          <IconButton title="Add Member" onClick={() => setPending((p) => ({ ...p, added: [...p.added, columns.map((c) => (c.name === "index" || c.name === "id" ? "(new)" : c.name === "score" ? 0 : ""))] }))}><Plus /></IconButton>
+          <IconButton title="Add Member" onClick={() => setPending((p) => ({ ...p, added: [...p.added, columns.map((c) => (c.name === "index" || c.name === "id" ? "(new)" : c.name === "score" ? 0 : c.name === "fields" ? '{"field":"value"}' : ""))] }))}><Plus /></IconButton>
           <IconButton title="Delete Selected" disabled={!selRows.length} onClick={() => setPending((p) => ({ ...p, deleted: [...new Set([...p.deleted, ...selRows])] }))}><Minus /></IconButton>
           <IconButton title="Revert" disabled={!changes} onClick={() => setPending(EMPTY_PENDING)}><Undo2 /></IconButton>
-          <Button variant={changes ? "primary" : "ghost"} disabled={!changes} className="h-6.5 px-2" onClick={() => submitOps(buildOps())}>
+          <Button variant={changes ? "primary" : "ghost"} disabled={!changes} className="h-6.5 px-2" onClick={() => { try { submitOps(buildOps()); } catch (err) { log([{ kind: "error", text: (err as Error).message }]); setStatus("Failed — see Output"); } }}>
             <Send className="size-3.5" />Submit{changes ? ` (${changes})` : ""}
           </Button>
           <span className="ml-auto text-[12px] text-muted">{members.length.toLocaleString()} of {info.length?.toLocaleString()} loaded via {scanCmd}</span>

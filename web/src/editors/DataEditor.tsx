@@ -31,7 +31,6 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
   const txOpen = useStore((s) => s.txOpen[tab.id]);
   const e = d.engine;
   const mongo = e === "mongodb";
-  const ro = readOnly(e);
   const size = tab.size ?? settings.pageSize;
   const session = sessionOf(tab.id);
   const tx = tab.tx ?? "auto";
@@ -48,6 +47,9 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
   const [selRows, setSelRows] = useState<number[]>([]);
   const [reload, setReload] = useState(0);
   const [docEdit, setDocEdit] = useState<{ index: number | null; text: string } | null>(null);
+  const docs = data?.docs ?? [];
+  // Writes need the _id that the actual response carries; a projection can omit it.
+  const ro = readOnly(e) || (mongo && docs.length > 0 && !docs.every((d) => isObj(d) && "_id" in d));
   useEffect(() => { setFilterInput(tab.filter); setOrderInput(tab.order); }, [tab.filter, tab.order]);
 
   useEffect(() => {
@@ -162,7 +164,6 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
       return false;
     }
   };
-  const docs = data?.docs ?? [];
   const showGrid = !mongo || mongoView === "table";
   const recordRow = selRows[0];
   const sortInfo = (() => {
@@ -300,11 +301,11 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
               {docs.map((doc, i) => (
                 <div key={i} className="group relative">
                   <JsonTree name={`(${tab.page * size + i + 1}) ${isObj(doc) && isObj(doc._id) ? extText(doc._id) ?? "" : isObj(doc) ? JSON.stringify(doc._id) : ""}`} value={doc} depth={1} />
-                  <div className="absolute top-0 right-2 hidden gap-1 group-hover:flex">
+                  {!ro && <div className="absolute top-0 right-2 hidden gap-1 group-hover:flex">
                     <IconButton title="Edit Document" onClick={() => setDocEdit({ index: i, text: JSON.stringify(doc, null, 2) })}><Pencil /></IconButton>
                     <IconButton title="Clone Document" onClick={() => { const c = { ...(doc as object) } as Record<string, unknown>; delete c._id; setDocEdit({ index: null, text: JSON.stringify(c, null, 2) }); }}><CopyPlus /></IconButton>
                     <IconButton title="Delete Document" onClick={async () => { if (await confirmAsk("Delete this document?", "Delete")) docSubmit({ deletes: [{ key: { _id: (doc as Record<string, unknown>)._id } }] }); }}><Minus /></IconButton>
-                  </div>
+                  </div>}
                 </div>
               ))}
               {!docs.length && !loading && <div className="p-4 text-muted">No documents</div>}

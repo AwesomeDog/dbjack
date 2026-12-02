@@ -95,6 +95,9 @@ func (ss *session) mongoSubmit(ctx context.Context, req submitReq) ([]string, er
 	var ops []op
 	js := func(v any) string { b, _ := json.Marshal(v); return string(b) }
 	for _, u := range req.Updates {
+		if _, ok := u.Key["_id"]; !ok {
+			return nil, errors.New("document identity _id is missing; include _id in the projection")
+		}
 		id, err := extValue(u.Key["_id"])
 		if err != nil {
 			return nil, err
@@ -171,6 +174,9 @@ func (ss *session) mongoSubmit(ctx context.Context, req submitReq) ([]string, er
 		}})
 	}
 	for _, del := range req.Deletes {
+		if _, ok := del.Key["_id"]; !ok {
+			return nil, errors.New("document identity _id is missing; include _id in the projection")
+		}
 		id, err := extValue(del.Key["_id"])
 		if err != nil {
 			return nil, err
