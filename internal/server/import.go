@@ -2,12 +2,14 @@ package server
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/csv"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"math/big"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -78,7 +80,6 @@ func records(r io.Reader, spec importSpec, fn func(rec map[string]any) error) er
 		}
 	case "json", "ndjson":
 		dec := json.NewDecoder(bufio.NewReaderSize(r, 1<<20))
-		dec.UseNumber()
 		if spec.Format == "json" {
 			if t, err := dec.Token(); err != nil || t != json.Delim('[') {
 				return errors.New("JSON import expects an array of objects")
@@ -90,7 +91,9 @@ func records(r io.Reader, spec importSpec, fn func(rec map[string]any) error) er
 				return err
 			}
 			var m map[string]any
-			if err := json.Unmarshal(raw, &m); err != nil {
+			dec2 := json.NewDecoder(bytes.NewReader(raw))
+			dec2.UseNumber()
+			if err := dec2.Decode(&m); err != nil {
 				return err
 			}
 			m["$raw"] = raw
@@ -109,9 +112,31 @@ func importValue(v any) any {
 		b, _ := json.Marshal(x)
 		return string(b)
 	case json.Number:
+		if i, err := x.Int64(); err == nil {
+			return i
+		}
 		return string(x)
 	}
 	return v
+}
+
+// bsonNumber maps a JSON number token without silent precision loss: integers
+// become int64, and a double is used only when its shortest round-trip decimal
+// equals the source token.
+func bsonNumber(n json.Number) (any, error) {
+	if i, err := n.Int64(); err == nil {
+		return i, nil
+	}
+	f, err := n.Float64()
+	if err != nil {
+		return nil, fmt.Errorf("number %s is out of range: %w", n, err)
+	}
+	src, ok := new(big.Rat).SetString(string(n))
+	short, okShort := new(big.Rat).SetString(strconv.FormatFloat(f, 'g', -1, 64))
+	if !ok || !okShort || src.Cmp(short) != 0 {
+		return nil, fmt.Errorf("number %s cannot be stored losslessly", n)
+	}
+	return f, nil
 }
 
 func (s *server) handleImport(w http.ResponseWriter, r *http.Request) {
@@ -187,11 +212,11 @@ func (d *dataSource) importData(ctx context.Context, body io.Reader, spec import
 					if s, ok := v.(string); ok && spec.Format == "csv" {
 						v = inferValue(s)
 					} else if num, ok := v.(json.Number); ok {
-						if i, err := num.Int64(); err == nil {
-							v = i
-						} else {
-							v, _ = num.Float64()
+						converted, e := bsonNumber(num)
+						if e != nil {
+							return fmt.Errorf("field %q: %w", m.Source, e)
 						}
+						v = converted
 					}
 					doc = setPath(doc, strings.Split(m.Target, "."), v)
 				}
