@@ -103,7 +103,7 @@ chmod +x dbjack && sudo mv dbjack /usr/local/bin/
 docker run --rm -p 1618:1618 \
   -e DBJACK_LISTEN=0.0.0.0:1618 \
   ghcr.io/awesomedog/dbjack \
-  "postgres://user:pass@host.docker.internal:5432/app"
+  "postgres://user:pass@192.168.1.100:5432/app"
 
 # Check the install
 dbjack --version

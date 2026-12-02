@@ -27,19 +27,21 @@ func (d *dataSource) redisClient(ctx context.Context) (redis.UniversalClient, er
 	o.DB = 0
 	o.ReadTimeout, o.ContextTimeoutEnabled = -1, true // no statement timeout; Stop closes the connection
 	c := redis.NewClient(o)
-	info, err := c.Info(ctx, "cluster").Result()
-	if err != nil {
+	// PING separates connectivity / auth errors from the INFO probe below.
+	if err := c.Ping(ctx).Err(); err != nil {
 		c.Close()
 		return nil, err
 	}
-	if infoField(info, "cluster_enabled") != "1" {
-		d.redis = c
-		return c, nil
+	// INFO may be denied by ACL; an unreadable cluster section means standalone,
+	// not an unusable data source.
+	if info, err := c.Info(ctx, "cluster").Result(); err == nil && infoField(info, "cluster_enabled") == "1" {
+		c.Close()
+		d.redis = redis.NewClusterClient(&redis.ClusterOptions{Addrs: []string{o.Addr}, Username: o.Username, Password: o.Password, TLSConfig: o.TLSConfig, ReadTimeout: -1, ContextTimeoutEnabled: true})
+		d.cluster = true
+		return d.redis, nil
 	}
-	c.Close()
-	d.redis = redis.NewClusterClient(&redis.ClusterOptions{Addrs: []string{o.Addr}, Username: o.Username, Password: o.Password, TLSConfig: o.TLSConfig, ReadTimeout: -1, ContextTimeoutEnabled: true})
-	d.cluster = true
-	return d.redis, nil
+	d.redis = c
+	return c, nil
 }
 
 // isCluster reads the flag cached by redisClient; callers must not hold d.mu.

@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"time"
@@ -87,6 +89,22 @@ func (d *dataSource) pool(ctx context.Context, db string) (*sql.DB, error) {
 		p = stdlib.OpenDB(*cfg)
 	case "sqlite":
 		dsn := d.raw
+		// A missing file must not silently become an empty database (and a green Test Connection).
+		// Explicit in-memory / create-mode URIs keep their meaning.
+		if p := filePath(d.uri); !strings.Contains(p, ":memory:") && !strings.Contains(dsn, "mode=memory") && !strings.Contains(dsn, "mode=rwc") {
+			if _, err := os.Stat(p); err != nil {
+				abs, _ := filepath.Abs(p)
+				return nil, fmt.Errorf("SQLite file %s does not exist (from %s; relative paths resolve against the dbjack working directory): %w", abs, d.Origin, err)
+			}
+		}
+		// mode=rw is the second guard if the file disappears between the stat above and the open.
+		if !strings.Contains(dsn, "mode=") && !strings.Contains(dsn, ":memory:") {
+			if strings.Contains(dsn, "?") {
+				dsn += "&mode=rw"
+			} else {
+				dsn += "?mode=rw"
+			}
+		}
 		if !strings.Contains(dsn, "busy_timeout") {
 			if strings.Contains(dsn, "?") {
 				dsn += "&_pragma=busy_timeout(5000)"

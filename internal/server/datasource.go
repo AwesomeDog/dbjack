@@ -186,11 +186,15 @@ func (d *dataSource) ping(ctx context.Context) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		// ping proves connectivity / auth; buildInfo only supplies the version and may be blocked.
+		if err := c.Database("admin").RunCommand(ctx, map[string]int{"ping": 1}).Err(); err != nil {
+			return "", err
+		}
 		var res struct {
 			Version string `bson:"version"`
 		}
 		if err := c.Database("admin").RunCommand(ctx, map[string]int{"buildInfo": 1}).Decode(&res); err != nil {
-			return "", err
+			return "MongoDB (version unavailable: " + err.Error() + ")", nil
 		}
 		return "MongoDB " + res.Version, nil
 	case "redis":
@@ -198,9 +202,12 @@ func (d *dataSource) ping(ctx context.Context) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		if err := c.Ping(ctx).Err(); err != nil {
+			return "", err
+		}
 		info, err := c.Info(ctx, "server").Result()
 		if err != nil {
-			return "", err
+			return "Redis (version unavailable: " + err.Error() + ")", nil
 		}
 		v := infoField(info, "redis_version")
 		if d.isCluster() {
@@ -215,6 +222,14 @@ func (d *dataSource) ping(ctx context.Context) (string, error) {
 		if err := db.PingContext(ctx); err != nil {
 			return "", err
 		}
-		return d.serverVersion(ctx)
+		v, err := d.serverVersion(ctx)
+		if err == nil {
+			return v, nil
+		}
+		// ES has no driver Pinger: GET / is the only reachability check, so it must stay fatal.
+		if d.Engine == "elasticsearch" {
+			return "", err
+		}
+		return "Connected (version unavailable: " + err.Error() + ")", nil
 	}
 }
