@@ -86,7 +86,7 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
   const total = exact ?? (data && !data.hasMore ? tab.page * size + baseRows.length : null);
   const lastPage = total !== null ? Math.max(0, Math.ceil(total / size) - 1) : null;
   const discardOk = async () => {
-    if (!changes || !(await confirmAsk(`Discard ${changes} pending change(s)?`, "Discard"))) return false;
+    if (changes && !(await confirmAsk(`Discard ${changes} pending change(s)?`, "Discard"))) return false;
     setPending(EMPTY_PENDING);
     setSelRows([]);
     return true;
