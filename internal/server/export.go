@@ -135,12 +135,28 @@ func (s *server) handleExport(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	objects := spec.Objects
+	var kinds map[string]string
+	whole := d.Engine == "postgres" && spec.Query == "" && len(objects) == 0 && spec.Format == "sql" && spec.SQLMode != "data"
 	if spec.Query == "" && len(objects) == 0 && d.Engine != "redis" {
-		var err error
-		if objects, err = d.listTables(ctx, spec.NS); err != nil {
+		objs, err := d.listExportObjects(ctx, spec.NS, whole)
+		if err != nil {
 			exportFail(w, err)
 			return
 		}
+		kinds = make(map[string]string, len(objs))
+		for _, o := range objs {
+			objects = append(objects, o.name)
+			kinds[o.name] = o.kind
+		}
+	}
+	// Whole-namespace SQL: non-tables get DDL only, since INSERT cannot restore them.
+	objSpec := func(obj string) exportSpec {
+		if whole && kinds[obj] != "table" {
+			s := spec
+			s.SQLMode = "structure"
+			return s
+		}
+		return spec
 	}
 	nsName := strings.Join(spec.NS, "_")
 	if nsName == "" {
@@ -193,7 +209,7 @@ func (s *server) handleExport(w http.ResponseWriter, r *http.Request) {
 		if len(objects) > 0 {
 			obj = objects[0]
 		}
-		err := d.exportObject(ctx, lazy, spec, obj, objects)
+		err := d.exportObject(ctx, lazy, objSpec(obj), obj, kinds[obj], objects)
 		if err != nil {
 			if !started && !lazy.opened {
 				exportFail(w, err)
@@ -221,16 +237,16 @@ func (s *server) handleExport(w http.ResponseWriter, r *http.Request) {
 	}
 	out := start(nsName + ".zip")
 	zw := zip.NewWriter(out)
-	for _, obj := range objects {
-		f, err := zw.Create(obj + "." + ext)
+	for i, obj := range objects {
+		f, err := zw.Create(fmt.Sprintf("%03d_%s.%s", i, obj, ext))
 		if err != nil {
 			return
 		}
-		if err := d.exportObject(ctx, &lazyWriter{prefix: bom, open: func() io.Writer { return f }}, spec, obj, nil); err != nil {
+		if err := d.exportObject(ctx, &lazyWriter{prefix: bom, open: func() io.Writer { return f }}, objSpec(obj), obj, kinds[obj], nil); err != nil {
 			if ctx.Err() != nil {
 				return
 			}
-			ef, _ := zw.Create(obj + ".error.txt")
+			ef, _ := zw.Create(fmt.Sprintf("%03d_%s.error.txt", i, obj))
 			io.WriteString(ef, err.Error())
 		}
 	}
@@ -286,6 +302,44 @@ func (d *dataSource) listTables(ctx context.Context, ns []string) ([]string, err
 	return out, nil
 }
 
+type exportObj struct {
+	name string
+	kind string
+}
+
+// listExportObjects returns the objects of a namespace. whole includes every
+// object kind for a SQL structure export, with dependencies first; otherwise
+// only tables are listed.
+func (d *dataSource) listExportObjects(ctx context.Context, ns []string, whole bool) ([]exportObj, error) {
+	if !whole {
+		names, err := d.listTables(ctx, ns)
+		if err != nil {
+			return nil, err
+		}
+		out := make([]exportObj, 0, len(names))
+		for _, name := range names {
+			out = append(out, exportObj{name: name, kind: "table"})
+		}
+		return out, nil
+	}
+	nodes, err := d.sqlObjects(ctx, ns)
+	if err != nil {
+		return nil, err
+	}
+	byFolder := make(map[string][]exportObj, len(nodes))
+	for _, f := range nodes {
+		for _, t := range f.Children {
+			byFolder[f.Name] = append(byFolder[f.Name], exportObj{name: t.Name, kind: t.Kind})
+		}
+	}
+	// Dependencies first: types and sequences, then relations, then views and routines.
+	var out []exportObj
+	for _, name := range []string{"types", "sequences", "tables", "views", "materialized views", "functions"} {
+		out = append(out, byFolder[name]...)
+	}
+	return out, nil
+}
+
 func (spec exportSpec) writer(w io.Writer, engine, table string) rowWriter {
 	switch spec.Format {
 	case "csv":
@@ -299,7 +353,10 @@ func (spec exportSpec) writer(w io.Writer, engine, table string) rowWriter {
 	}
 }
 
-func (d *dataSource) exportObject(ctx context.Context, w io.Writer, spec exportSpec, obj string, all []string) error {
+func (d *dataSource) exportObject(ctx context.Context, w io.Writer, spec exportSpec, obj, kind string, all []string) error {
+	if kind == "" {
+		kind = "table"
+	}
 	switch d.Engine {
 	case "mongodb":
 		return d.exportMongo(ctx, w, spec, obj)
@@ -312,7 +369,7 @@ func (d *dataSource) exportObject(ctx context.Context, w io.Writer, spec exportS
 	}
 	q := qualified(d.Engine, spec.NS, obj)
 	if spec.Format == "sql" && spec.SQLMode != "data" {
-		ddl, err := d.ddl(ctx, spec.NS, "table", obj, nil)
+		ddl, err := d.ddl(ctx, spec.NS, kind, obj, nil)
 		if err != nil {
 			return err
 		}
