@@ -117,12 +117,12 @@ Navigation is limited to Speed Search in Database Explorer and Search Everywhere
 ### 4.6 Result
 
 - **Display**: virtual scrolling (smooth at 100k rows), column type icons, NULL / binary / long-text rendering; Table / Tree / Text views cover Redis RESP and Mongo documents; clicking a header sorts locally within the page; local filtering as well.
-- **Fetching**: next page / fetch more; fetching all requires confirmation, and the dialog suggests Execute to File for large results; multiple results open in multiple tabs, with Pin Tab to keep one from being replaced. Editability and editing match Data Editor (§4.4).
+- **Fetching**: next page / fetch more; fetching all requires confirmation, and the dialog suggests Execute to File for large results; multiple results open in multiple tabs, with Pin Tab to keep one from being replaced. Editability and editing match Data Editor (§4.4). Fetching re-executes the statement and replaces the grid with one consistent snapshot; the re-read after Submit does the same.
 - **Copy**: copies only the selection on the current page, through Data Extractors to the clipboard — TSV, CSV, JSON, SQL Inserts, Markdown, One-Row (usable as an `IN (…)` list). For full results, use Export Data or Execute to File (§4.7).
 
 ### 4.7 Import / Export
 
-- **Export Data**: the source is tables / collections / databases / multiple selected objects, Data Editor's current filter, or a Result's full result set (not limited to the current page or fetched rows); Execute to File uses the same formats.
+- **Export Data**: the source is tables / collections / databases / multiple selected objects, Data Editor's current filter, or a Result's full result set (not limited to the current page or fetched rows); Execute to File uses the same formats. Exporting a Result re-executes the statement, so the file may differ from the rows in the grid; the dialog confirms before it runs.
   - SQL: structure + data / structure only / data only, multi-row INSERT, batch size
   - CSV: separator / quotes / header / BOM
   - JSON / ndjson

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { TableInfo } from "../lib";
 import { api, dsLabel, isSql } from "../lib";
 import type { ExportDialog as ExportSpec } from "../store";
-import { closeDialog, dsById, log, setStatus } from "../store";
+import { closeDialog, confirmAsk, dsById, log, setStatus } from "../store";
 import { Button, Input, Modal, Select } from "../components/ui";
 
 let listening = false;
@@ -59,7 +59,8 @@ export function ExportDialogView(p: ExportSpec) {
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const multi = !p.query && p.objects.length !== 1 && e !== "redis";
   const name = multi ? `${p.ns.join("_") || dsLabel(d)}.zip` : `${p.query ? "result" : (p.objects[0] ?? p.ns.join("_")).replace(/[*:]+$/, "") || "export"}.${fmt}${gzip ? ".gz" : ""}`;
-  const go = () => {
+  const go = async () => {
+    if (p.query && p.title !== "Execute to File" && !(await confirmAsk("Exporting the complete result re-runs this statement. Statements with side effects (nextval, random(), data-changing CTEs) run again. Continue?", "Export"))) return;
     download({
       ds: p.ds, ns: p.ns, objects: p.objects, filter: p.filter ?? "", order: p.order ?? "", query: p.query ?? "", session: p.session ?? "",
       cursor: p.cursor ?? 0, selFrom: p.selFrom ?? 0, selTo: p.selTo ?? 0, mode: p.mode ?? "all", table: p.table ?? "",
