@@ -20,6 +20,40 @@ func (d *dataSource) redisClient(ctx context.Context) (redis.UniversalClient, er
 	if d.redis != nil {
 		return d.redis, nil
 	}
+	u := *d.uri
+	q := u.Query()
+	master := q.Get("master")
+	sentinels := q["sentinel"]
+	if master != "" || len(sentinels) > 0 {
+		if master == "" {
+			return nil, errors.New("redis: sentinel URI requires master=<name>")
+		}
+		q.Del("master")
+		q.Del("sentinel")
+		u.RawQuery = q.Encode() // ParseURL rejects unknown options
+		o, err := redis.ParseURL(u.String())
+		if err != nil {
+			return nil, err
+		}
+		c := redis.NewFailoverClient(&redis.FailoverOptions{
+			MasterName:            master,
+			SentinelAddrs:         append([]string{o.Addr}, sentinels...),
+			Username:              o.Username,
+			Password:              o.Password,
+			SentinelUsername:      o.Username,
+			SentinelPassword:      o.Password,
+			TLSConfig:             o.TLSConfig,
+			ReadTimeout:           -1,
+			ContextTimeoutEnabled: true,
+		})
+		// PING proves sentinel discovery, master reachability, and auth before caching.
+		if err := c.Ping(ctx).Err(); err != nil {
+			c.Close()
+			return nil, err
+		}
+		d.redis = c
+		return c, nil
+	}
 	o, err := redis.ParseURL(d.raw)
 	if err != nil {
 		return nil, err
