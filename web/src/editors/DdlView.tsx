@@ -33,7 +33,7 @@ export function DdlView({ tab, d }: { tab: DdlTab; d: DataSource }) {
       </div>
       <div className="relative min-h-0 flex-1" style={tintStyle(d)}>
         {error ? <div className="p-4 text-danger">{error}</div> : text === null ? <div className="p-4 text-muted">Loading…</div> : (
-          <CodeMirror value={text} readOnly editable={false} height="100%" className="absolute inset-0" theme={theme === "darcula" ? "dark" : "light"} extensions={language(d.engine)} basicSetup={{ foldGutter: false, highlightActiveLine: false }} />
+          <CodeMirror value={text} readOnly editable={false} height="100%" className="absolute inset-0" theme={theme === "darcula" ? "dark" : "light"} extensions={language(d.engine)} basicSetup={{ foldGutter: false, highlightActiveLine: false, searchKeymap: false }} />
         )}
       </div>
     </div>

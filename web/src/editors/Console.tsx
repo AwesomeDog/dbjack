@@ -1,5 +1,6 @@
 import { acceptCompletion, completionStatus, snippet, snippetCompletion, type Completion } from "@codemirror/autocomplete";
 import { sql } from "@codemirror/lang-sql";
+import { openSearchPanel, searchKeymap } from "@codemirror/search";
 import { EditorSelection, EditorState, Prec } from "@codemirror/state";
 import { EditorView, keymap } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
@@ -262,11 +263,17 @@ export function ConsoleEditor({ tab, d }: { tab: ConsoleTab; d: DataSource }) {
     () => [
       ...(isSql(e) ? [sql({ dialect: sqlDialect(e), schema, upperCaseKeywords: true })] : language(e)),
       EditorState.languageData.of(() => [{ autocomplete: completions(e, tables) }]),
+      ...(e === "redis" ? [EditorState.languageData.of(() => [{ commentTokens: { line: "#" } }])] : []),
       Prec.highest(keymap.of([
         { key: "Mod-Enter", run: () => { runRef.current("current"); return true; } },
         { key: "Mod-Shift-Enter", run: () => { runRef.current("all"); return true; } },
         { key: "Tab", run: expandTemplate },
       ])),
+      // Keep the search bindings that leave the browser's own shortcuts alone.
+      keymap.of([
+        ...searchKeymap.filter((b) => !b.key || !["Mod-f", "F3", "Mod-g", "Mod-d"].includes(b.key)),
+        { key: "Mod-Alt-f", run: openSearchPanel, scope: "editor search-panel" },
+      ]),
       EditorView.lineWrapping,
     ],
     [e, customTemplates, schema], // eslint-disable-line react-hooks/exhaustive-deps
@@ -347,7 +354,7 @@ export function ConsoleEditor({ tab, d }: { tab: ConsoleTab; d: DataSource }) {
           extensions={extensions}
           onChange={(text) => updateTab(tab.id, { text })}
           onCreateEditor={(v) => { view.current = v; views.set(tab.id, v); }}
-          basicSetup={{ highlightActiveLine: true, foldGutter: false }}
+          basicSetup={{ highlightActiveLine: true, foldGutter: false, searchKeymap: false }}
         />
         {running && <div className="absolute inset-x-0 top-0 h-0.5 animate-pulse bg-accent" />}
       </div>

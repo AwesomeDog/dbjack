@@ -18,7 +18,7 @@ export function CodeBox({ value, onChange, engine, height = 160 }: { value: stri
   const theme = useStore((s) => s.settings.theme);
   return (
     <div className="overflow-hidden rounded-md border border-line bg-editor" style={{ height }}>
-      <CodeMirror value={value} onChange={onChange} editable={!!onChange} height={`${height}px`} theme={theme === "darcula" ? "dark" : "light"} extensions={language(engine)} basicSetup={{ foldGutter: false, lineNumbers: true }} />
+      <CodeMirror value={value} onChange={onChange} editable={!!onChange} height={`${height}px`} theme={theme === "darcula" ? "dark" : "light"} extensions={language(engine)} basicSetup={{ foldGutter: false, lineNumbers: true, searchKeymap: false }} />
     </div>
   );
 }

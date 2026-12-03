@@ -155,7 +155,7 @@ export function RedisKeyEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
         {t === "string" ? (
           <div className="flex h-full flex-col">
             <div className="relative min-h-0 flex-1">
-              <CodeMirror value={text} onChange={setText} readOnly={info.truncated} height="100%" className="absolute inset-0" theme={theme === "darcula" ? "dark" : "light"} extensions={/^\s*[[{]/.test(text) ? [javascript()] : []} basicSetup={{ foldGutter: false }} />
+              <CodeMirror value={text} onChange={setText} readOnly={info.truncated} height="100%" className="absolute inset-0" theme={theme === "darcula" ? "dark" : "light"} extensions={/^\s*[[{]/.test(text) ? [javascript()] : []} basicSetup={{ foldGutter: false, searchKeymap: false }} />
             </div>
             <div className="flex shrink-0 items-center gap-2 border-t border-line bg-panel p-2">
               <span className="text-[12px] text-muted">{info.truncated ? "Large value: showing the first 64 KB" : text !== info.value ? "Modified" : "Unchanged"}</span>

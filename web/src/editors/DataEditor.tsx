@@ -378,7 +378,7 @@ function DocEditor({ title, text: initial, onClose, onSave }: { title: string; t
     }>
       <div className="mb-2 text-[12px] text-muted">Extended JSON, e.g. {'{"_id": {"$oid": "…"}, "at": {"$date": "2026-01-01T00:00:00Z"}}'}</div>
       <div className="h-96 overflow-hidden rounded-md border border-line">
-        <CodeMirror value={text} onChange={setText} height="384px" theme={theme === "darcula" ? "dark" : "light"} extensions={[javascript()]} basicSetup={{ foldGutter: true }} />
+        <CodeMirror value={text} onChange={setText} height="384px" theme={theme === "darcula" ? "dark" : "light"} extensions={[javascript()]} basicSetup={{ foldGutter: true, searchKeymap: false }} />
       </div>
     </Modal>
   );
@@ -422,7 +422,7 @@ function SqlFilterInput({ label, engine, table, columns, value, onChange, onAppl
         placeholder={placeholder}
         theme={theme === "darcula" ? "dark" : "light"}
         extensions={extensions}
-        basicSetup={{ lineNumbers: false, foldGutter: false, highlightActiveLine: false, highlightActiveLineGutter: false }}
+        basicSetup={{ lineNumbers: false, foldGutter: false, highlightActiveLine: false, highlightActiveLineGutter: false, searchKeymap: false }}
         className="min-w-0 flex-1 overflow-hidden rounded"
       />
     </div>
