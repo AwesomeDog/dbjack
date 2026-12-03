@@ -97,7 +97,7 @@ func (d *dataSource) withDB(ctx context.Context, db int, fn func(c redis.Cmdable
 		}
 		return fn(cl)
 	}
-	conn := cl.(*redis.Client).Conn()
+	conn := cl.(*redis.Client).EphemeralConn()
 	defer conn.Close()
 	if err := conn.Select(ctx, db).Err(); err != nil {
 		return err

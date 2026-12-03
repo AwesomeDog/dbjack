@@ -24,7 +24,7 @@ func (ss *session) redisConn(ctx context.Context, db int) (redis.Cmdable, error)
 	}
 	c, cur := ss.redisState()
 	if c == nil {
-		c = cl.(*redis.Client).Conn()
+		c = cl.(*redis.Client).EphemeralConn()
 		ss.setRConn(c)
 		ss.setRDB(0)
 		cur = 0
@@ -40,7 +40,10 @@ func (ss *session) redisConn(ctx context.Context, db int) (redis.Cmdable, error)
 	return c, nil
 }
 
-var blockedRedis = map[string]bool{"SUBSCRIBE": true, "PSUBSCRIBE": true, "SSUBSCRIBE": true, "MONITOR": true, "SYNC": true, "PSYNC": true}
+// streamingRedis commands put the connection into a push state. Their first reply is a
+// normal result; later pushes cannot be shown in a request/response console, so the
+// session connection is discarded after one of these runs.
+var streamingRedis = map[string]bool{"SUBSCRIBE": true, "PSUBSCRIBE": true, "SSUBSCRIBE": true, "MONITOR": true, "SYNC": true, "PSYNC": true}
 
 func (ss *session) execRedis(ctx context.Context, req execReq) (execResp, error) {
 	db := 0
@@ -71,6 +74,7 @@ func (ss *session) execRedis(ctx context.Context, req execReq) (execResp, error)
 		err  string
 	}
 	var batch []*pending
+	dirty := false
 	for _, st := range stmts {
 		p := &pending{st: st}
 		args, err := redisArgs(st.Text)
@@ -79,9 +83,8 @@ func (ss *session) execRedis(ctx context.Context, req execReq) (execResp, error)
 			p.err = "(error) ERR " + err.Error()
 		case len(args) == 0:
 			continue
-		case blockedRedis[strings.ToUpper(args[0])]:
-			p.err = "(error) " + strings.ToUpper(args[0]) + " is not supported in the console"
 		default:
+			dirty = dirty || streamingRedis[strings.ToUpper(args[0])]
 			for _, a := range args {
 				p.args = append(p.args, a)
 			}
@@ -119,6 +122,12 @@ func (ss *session) execRedis(ctx context.Context, req execReq) (execResp, error)
 			}
 		}
 		resp.Results = append(resp.Results, r)
+	}
+	if dirty {
+		if rc, ok := c.(*redis.Conn); ok {
+			rc.Close()
+			ss.setRConn(nil)
+		}
 	}
 	_, cur := ss.redisState()
 	resp.NS = []string{strconv.Itoa(cur)}

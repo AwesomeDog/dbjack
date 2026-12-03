@@ -173,6 +173,7 @@ export function ConsoleEditor({ tab, d }: { tab: ConsoleTab; d: DataSource }) {
     const danger = rough.find((s) => isDangerous(e, s, settings.confirm));
     if (danger && !(await confirmAsk(`This statement may modify or remove a lot of data:\n\n${danger.trim().slice(0, 300)}\n\nExecute it anyway?`, "Execute"))) return;
     if (e === "redis" && rough.some((s) => /^\s*keys\b/i.test(s))) log([{ kind: "warn", text: "Hint: KEYS walks the whole keyspace and blocks Redis; prefer SCAN 0 MATCH <pattern> COUNT 1000" }]);
+    if (e === "redis" && rough.some((s) => /^\s*(subscribe|psubscribe|ssubscribe|monitor|sync|psync)\b/i.test(s))) log([{ kind: "warn", text: "Hint: SUBSCRIBE / MONITOR / SYNC return only their first reply; live messages are not shown. Run one on its own line, and the session connection resets afterwards" }]);
     const ac = new AbortController();
     abort.current = ac;
     setRunning(true);

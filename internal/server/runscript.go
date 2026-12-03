@@ -67,6 +67,7 @@ func (s *server) handleRunScript(w http.ResponseWriter, r *http.Request) {
 			}
 			var batch []item
 			stopped := false
+			dirty := false
 			flush := func() error {
 				pipe := c.Pipeline()
 				for i := range batch {
@@ -79,10 +80,8 @@ func (s *server) handleRunScript(w http.ResponseWriter, r *http.Request) {
 					if len(args) == 0 {
 						continue
 					}
-					if blockedRedis[strings.ToUpper(args[0])] {
-						fails = append(fails, failure{batch[i].line, batch[i].text, "(error) " + strings.ToUpper(args[0]) + " is not supported in the console"})
-						stopped = true
-						continue
+					if streamingRedis[strings.ToUpper(args[0])] {
+						dirty = true
 					}
 					a := make([]any, len(args))
 					for j, s := range args {
@@ -112,7 +111,7 @@ func (s *server) handleRunScript(w http.ResponseWriter, r *http.Request) {
 					if err := flush(); err != nil {
 						return err
 					}
-					if stopped && stop {
+					if dirty || (stopped && stop) {
 						break
 					}
 				}
