@@ -1,8 +1,9 @@
 import { acceptCompletion, completionStatus, snippet, snippetCompletion, type Completion } from "@codemirror/autocomplete";
 import { sql } from "@codemirror/lang-sql";
+import { forEachDiagnostic, forceLinting, lintGutter, linter, type Action, type Diagnostic } from "@codemirror/lint";
 import { openSearchPanel, searchKeymap } from "@codemirror/search";
 import { EditorSelection, EditorState, Prec } from "@codemirror/state";
-import { EditorView, keymap } from "@codemirror/view";
+import { EditorView, keymap, type Command } from "@codemirror/view";
 import CodeMirror from "@uiw/react-codemirror";
 import { Braces, Check, ChevronDown, History, Play, Square, Undo2, WandSparkles } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -96,14 +97,106 @@ function roughStatements(text: string, from: number, to: number, mode: string): 
   return [text.slice(start, ends.length ? Math.min(...ends) : text.length)];
 }
 
+type Risk = "where" | "keys" | "danger";
+
+/** Static checks shared by the editor diagnostics and the pre-execute confirmation. */
+function riskyStatement(e: Engine, s: string): Risk | null {
+  const low = s.toLowerCase().replace(/--.*$/gm, "").trim();
+  if (isSql(e)) {
+    if (/^(update|delete)\b/.test(low) && !/\bwhere\b/.test(low)) return "where";
+    if (/^(drop|truncate)\b/.test(low)) return "danger";
+    return null;
+  }
+  if (e === "redis") {
+    if (/^keys\b/.test(low)) return "keys";
+    if (/^(flushdb|flushall)\b/.test(low)) return "danger";
+    return null;
+  }
+  if (/\.(deletemany|updatemany)\(\s*\{\s*\}/.test(low) || /\.drop(database)?\(\)/.test(low)) return "danger";
+  return null;
+}
+
 function isDangerous(e: Engine, s: string, policy: string) {
   if (policy === "never") return false;
   const low = s.toLowerCase().replace(/--.*$/gm, "").trim();
   if (policy === "always" && /^(insert|update|delete|drop|truncate|alter|create|replace|del|unlink|flush|set\s)|\.(insert|update|delete|replace|drop)/.test(low)) return true;
-  if (isSql(e)) return (/^(update|delete)\b/.test(low) && !/\bwhere\b/.test(low)) || /^(drop|truncate)\b/.test(low);
-  if (e === "redis") return /^(flushdb|flushall)\b/.test(low);
-  return /\.(deletemany|updatemany)\(\s*\{\s*\}/.test(low) || /\.drop(database)?\(\)/.test(low);
+  const risk = riskyStatement(e, s);
+  return risk !== null && risk !== "keys";
 }
+
+/** Statement ranges for editor checks; the server does the real split on execution. */
+function statementRanges(text: string, e: Engine): { from: number; to: number; text: string }[] {
+  const out: { from: number; to: number; text: string }[] = [];
+  const add = (start: number, end: number) => {
+    const raw = text.slice(start, end);
+    const lead = raw.search(/\S/);
+    if (lead < 0) return;
+    const body = raw.slice(lead);
+    out.push({ from: start + lead, to: start + lead + body.trimEnd().length, text: body.trim() });
+  };
+  let start = 0;
+  for (const m of text.matchAll(isSql(e) ? /;|\n\s*\n/g : /\n/g)) {
+    add(start, m.index!);
+    start = m.index! + m[0].length;
+  }
+  add(start, text.length);
+  return out;
+}
+
+const RISK_MESSAGE: Record<Risk, string> = {
+  where: "UPDATE / DELETE without WHERE affects every row",
+  keys: "KEYS walks the whole keyspace and blocks Redis; use SCAN",
+  danger: "This statement removes an object or many rows",
+};
+
+function quickActions(kind: Risk, e: Engine): Action[] {
+  if (kind === "where") return [{ name: "Add WHERE 1 = 0", apply: (view, _from, to) => view.dispatch({ changes: { from: to, insert: " WHERE 1 = 0" } }) }];
+  if (kind === "keys") return [{
+    name: "Replace with SCAN",
+    apply: (view, from, to) => {
+      const m = /^keys\s+(\S+)/i.exec(view.state.doc.sliceString(from, to));
+      view.dispatch({ changes: { from, to, insert: `SCAN 0 MATCH ${m?.[1] ?? "*"} COUNT 1000` } });
+    },
+  }];
+  const prefix = e === "redis" ? "# " : e === "mongodb" ? "// " : "-- ";
+  return [{
+    name: "Comment out",
+    apply: (view, from, to) => {
+      const changes: { from: number; insert: string }[] = [];
+      let p = from;
+      for (const line of view.state.doc.sliceString(from, to).split("\n")) {
+        if (line.trim()) changes.push({ from: p, insert: prefix });
+        p += line.length + 1;
+      }
+      view.dispatch({ changes });
+    },
+  }];
+}
+
+/** Live diagnostics, with quick fixes on hover, in the lint panel, and on Alt-Enter. */
+function consoleChecks(e: Engine) {
+  return [lintGutter(), linter((view) => {
+    const out: Diagnostic[] = [];
+    for (const s of statementRanges(view.state.doc.toString(), e)) {
+      const kind = riskyStatement(e, s.text);
+      if (kind) out.push({ from: s.from, to: s.to, severity: kind === "keys" ? "info" : "warning", message: RISK_MESSAGE[kind], actions: quickActions(kind, e), source: "dbjack" });
+    }
+    return out;
+  }, { delay: 300 })];
+}
+
+/** Applies the first quick fix on the diagnostic under the caret. */
+const quickFix: Command = (view) => {
+  const pos = view.state.selection.main.head;
+  let applied = false;
+  forEachDiagnostic(view.state, (d, from, to) => {
+    if (applied || pos < from || pos > to || !d.actions?.length) return;
+    d.actions[0].apply(view, from, to);
+    applied = true;
+  });
+  if (applied) forceLinting(view);
+  return applied;
+};
 
 export function defaultView(r: Result): ResultTab["view"] {
   if (r.columns?.length) {
@@ -265,10 +358,12 @@ export function ConsoleEditor({ tab, d }: { tab: ConsoleTab; d: DataSource }) {
       ...(isSql(e) ? [sql({ dialect: sqlDialect(e), schema, upperCaseKeywords: true })] : language(e)),
       EditorState.languageData.of(() => [{ autocomplete: completions(e, tables) }]),
       ...(e === "redis" ? [EditorState.languageData.of(() => [{ commentTokens: { line: "#" } }])] : []),
+      ...consoleChecks(e),
       Prec.highest(keymap.of([
         { key: "Mod-Enter", run: () => { runRef.current("current"); return true; } },
         { key: "Mod-Shift-Enter", run: () => { runRef.current("all"); return true; } },
         { key: "Tab", run: expandTemplate },
+        { key: "Alt-Enter", run: quickFix },
       ])),
       // Keep the search bindings that leave the browser's own shortcuts alone.
       keymap.of([

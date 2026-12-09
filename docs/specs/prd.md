@@ -86,6 +86,7 @@ Navigation is limited to Speed Search in Database Explorer and Search Everywhere
 - **Output**: affected rows, duration, warnings (`SHOW WARNINGS` / NOTICE); errors point to the line.
 - **Query History**: per data source, stored locally in the browser; searchable and re-runnable.
 - **Dangerous statements**: warnings and confirmations follow Settings; full-scan commands such as Redis `KEYS` suggest `SCAN` instead.
+- **Inspections and quick fixes**: live warnings in the editor for `UPDATE` / `DELETE` without `WHERE`, `DROP` / `TRUNCATE`, Redis `KEYS` / `FLUSHDB`, and Mongo wide deletes or drops; quick fixes (Add `WHERE 1 = 0`, Replace with SCAN, Comment out) are available on hover, in the lint panel, or with `Alt+Enter`. The pre-execute confirmation follows Settings independently.
 - **Live Templates**: expand via abbreviation + Tab, or insert from Search Everywhere / the menu; fill `$name$` variables one by one. Built in per engine and customizable (stored locally in the browser). Built-in ops templates replace admin UIs:
   - MySQL: process list and Kill, largest tables, grants, variables / status, `ANALYZE / OPTIMIZE`
   - PG: active sessions and lock waits, terminate session, table bloat, index usage, role grants, `VACUUM / REINDEX`
