@@ -101,6 +101,7 @@ Navigation is limited to Speed Search in Database Explorer and Search Everywhere
 
 - **Browsing**: pagination; column sorting (clicking a header changes ORDER BY), visibility, and width; shows the generated query, which can be opened in Query Console. By default only the current page's row count is shown; click the row counter / Last Page to get the exact total.
 - **Filtering**: SQL uses the WHERE / ORDER BY fields; Mongo uses filter / projection / sort JSON; Redis uses MATCH within a key; context menu Filter by = / ≠ this value.
+- **Related Rows**: right-clicking a cell whose column belongs to a foreign key offers Go to Related Rows, which opens the referenced table in a Data Editor tab filtered to that key's value (composite keys and cross-schema references included).
 - **Editing**: changes are highlighted and staged; Submit sends them; Revert discards selected or all changes. Preview Pending Changes is optional; if you rewrite the generated DML, it runs separately in Query Console, not as a grid Submit. Add Row / Clone Row / Delete Rows are submitted together; Record View for form entry. Row identification, editability, and validation follow GUI Client.
 - **Submit semantics**: for SQL engines, Submit commits under Tx: Auto; under Tx: Manual, Submit ≠ Commit — use Submit and Commit, or Rollback. Mongo / Redis Submit takes effect immediately.
 - **Value Editor**: text, JSON (tree + edit), hex, image preview, Set NULL / Set DEFAULT; large values load on demand.
@@ -285,5 +286,5 @@ The URL is the state: `{base}/{tab}/{datasource}/{namespace…}/{object}?{state}
 - **Ops and administration**: DBA operations (replication, binlog, HA, backup scheduling, monitoring and alerting); admin panels for server sessions / overview (use Live Templates); user management UI.
 - **Sessions and security**: dbjack session management (creating / switching / sharing sessions); authentication / access gate / TLS termination; app-level read-only mode and timeouts; built-in accounts and RBAC.
 - **Analytics and modeling**: BI / reports / charts / aggregate views; ETL / sync; ER diagrams; Explain visualization.
-- **Editor and IDE**: User Parameters; foreign key navigation; IDE features (refactoring, VCS, debugging, copy as code); theme customization; custom keymaps; plugin system.
+- **Editor and IDE**: User Parameters; IDE features (refactoring, VCS, debugging, copy as code); theme customization; custom keymaps; plugin system.
 - **Formats and engines**: long-tail import / export formats; Mongo JS scripts / transactions / GridFS; Redis modules.

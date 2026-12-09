@@ -8,8 +8,8 @@ import { Check, ChevronLeft, ChevronRight, ChevronsLeft, ChevronsRight, CopyPlus
 import { useEffect, useMemo, useRef, useState } from "react";
 import { EMPTY_PENDING, pendingCount, buildChanges, flattenDocs, toExt, type Pending } from "./editing";
 import { Grid, JsonTree } from "../components/Grid";
-import type { Cell, Column, DataSource, Engine } from "../lib";
-import { api, cellText, cn, extText, isObj, isSql, quoteIdent, readOnly, tintStyle } from "../lib";
+import type { Cell, Column, DataSource, Engine, TableInfo } from "../lib";
+import { api, cellText, cn, dbSchemas, extText, isObj, isSql, quoteIdent, readOnly, sqlLiteral, tintStyle } from "../lib";
 import { sqlDialect } from "../components/CodeBox";
 import type { DataTab } from "../store";
 import { confirmAsk, log, newConsole, openDialog, openTab, sessionOf, setStatus, updateTab, useStore } from "../store";
@@ -47,6 +47,8 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
   const [selRows, setSelRows] = useState<number[]>([]);
   const [reload, setReload] = useState(0);
   const [docEdit, setDocEdit] = useState<{ index: number | null; text: string } | null>(null);
+  const [fks, setFks] = useState<TableInfo["fks"]>([]);
+  const metaVersion = useStore((s) => s.metaVersion);
   const docs = data?.docs ?? [];
   // Writes need the _id that the actual response carries; a projection can omit it.
   const ro = readOnly(e) || (mongo && docs.length > 0 && !docs.every((d) => isObj(d) && "_id" in d));
@@ -68,6 +70,15 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
       .finally(() => live && setLoading(false));
     return () => { live = false; };
   }, [tab.object, tab.ns.join("/"), tab.page, tab.filter, tab.order, tab.projection, size, reload]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Foreign keys of the open table drive "Go to Related Rows" in the grid's context menu.
+  useEffect(() => {
+    if (!isSql(e) || e === "elasticsearch") { setFks([]); return; }
+    let live = true;
+    api<TableInfo>("meta/table", { ds: d.id, ns: tab.ns, object: tab.object })
+      .then((t) => live && setFks(t.fks ?? []), () => live && setFks([]));
+    return () => { live = false; };
+  }, [d.id, tab.ns.join("/"), tab.object, metaVersion]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const flat = useMemo(() => (mongo && data?.docs ? flattenDocs(data.docs) : null), [mongo, data]);
   const columns = flat?.columns ?? data?.columns ?? [];
@@ -153,6 +164,29 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
       f = v === null ? `${qc} IS ${op === "=" ? "" : "NOT "}NULL` : `${qc} ${op} ${typeof v === "number" ? v : `'${cellText(v).replace(/'/g, "''")}'`}`;
     }
     apply({ filter: f, page: 0 });
+  };
+  /** Foreign keys containing the clicked column, with the WHERE that opens the referenced row(s). */
+  const related = (r: number, c: number) => {
+    const col = columns[c]?.name;
+    if (!col) return [];
+    return fks.filter((fk) => fk.columns.includes(col)).map((fk) => {
+      const parts: string[] = [];
+      let usable = true;
+      for (let i = 0; i < fk.columns.length; i++) {
+        const ci = columns.findIndex((x) => x.name === fk.columns[i]);
+        const v = ci < 0 ? null : getCell(r, ci);
+        const rc = fk.refColumns[i];
+        if (!rc || v === null || (isObj(v) && ("$default" in v || "$trunc" in v || "$bin" in v))) { usable = false; break; }
+        parts.push(`${quoteIdent(e, rc)} = ${sqlLiteral(e, v)}`);
+      }
+      return { fk, filter: parts.join(" AND "), usable };
+    });
+  };
+  const fkNS = (fk: TableInfo["fks"][number]) =>
+    !fk.refSchema ? tab.ns : dbSchemas(e) ? [tab.ns[0], fk.refSchema] : [fk.refSchema];
+  const goToRelated = (rel: ReturnType<typeof related>[number]) => {
+    openTab({ kind: "data", ds: d.id, ns: fkNS(rel.fk), object: rel.fk.refTable, objectKind: "table", filter: rel.filter, order: "", page: 0 });
+    setStatus(`${rel.fk.refTable} where ${rel.filter}`);
   };
   const loadFull = async (r: number, c: number): Promise<Cell> => {
     const keyCols = key.length ? key : columns.map((x) => x.name);
@@ -288,11 +322,23 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
               sort={sortInfo}
               onSort={sortBy}
               onSelectionChange={setSelRows}
-              menu={(r, c, sel) => (
+              menu={(r, c, sel) => {
+                const rels = related(r, c);
+                return (
                 <>
                   <CM.Sep />
                   <CM.Item onSelect={() => filterBy(r, c, "=")}>Filter by {columns[c]?.name} = this value</CM.Item>
                   <CM.Item onSelect={() => filterBy(r, c, "<>")}>Filter by {columns[c]?.name} &lt;&gt; this value</CM.Item>
+                  {rels.length > 0 && (
+                    <CM.Sub label="Go to Related Rows">
+                      {rels.map((rel) => (
+                        <CM.Item key={rel.fk.name} disabled={!rel.usable} onSelect={() => goToRelated(rel)}>
+                          <span>{rel.fk.refTable} · {rel.fk.refColumns.join(", ")}</span>
+                          {!rel.usable && <span className="ml-auto pl-4 text-[11px] opacity-60">no FK value</span>}
+                        </CM.Item>
+                      ))}
+                    </CM.Sub>
+                  )}
                   {editable && <CM.Sep />}
                   {editable && <CM.Item onSelect={() => addRow()}>Add Row</CM.Item>}
                   {editable && (<>
@@ -302,7 +348,8 @@ export function DataEditor({ tab, d }: { tab: DataTab; d: DataSource }) {
                   <CM.Item onSelect={() => revert(true)} disabled={!changes}>Revert All</CM.Item>
                   </>)}
                 </>
-              )}
+                );
+              }}
             />
           ) : mongoView === "tree" ? (
             <div className="h-full overflow-auto bg-editor/80 p-2">
