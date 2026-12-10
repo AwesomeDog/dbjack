@@ -1,10 +1,10 @@
 import { useVirtualizer } from "@tanstack/react-virtual";
-import { ArrowDown, ArrowUp, Braces, Calendar, Hash, KeyRound, Type } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowDown, ArrowUp, Braces, Calendar, ChevronDown, ChevronUp, Hash, KeyRound, Search, Type, X } from "lucide-react";
+import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { BinCell, Cell, Column } from "../lib";
 import { b64bytes, cellFull, cellText, cn, extText, human, isObj } from "../lib";
 import { setStatus } from "../store";
-import { Button, CM, Modal } from "./ui";
+import { Button, CM, IconButton, Modal } from "./ui";
 
 export type Extractor = "TSV" | "CSV" | "JSON" | "SQL Insert" | "Markdown" | "One-Row";
 export const EXTRACTORS: Extractor[] = ["TSV", "CSV", "JSON", "SQL Insert", "Markdown", "One-Row"];
@@ -43,6 +43,31 @@ function TypeIcon({ col }: { col: Column }) {
   return <Type className={cls} />;
 }
 
+/** Splits cell text into highlighted parts for Find on Current Page. */
+function FindMark({ text, re }: { text: string; re: RegExp | null }) {
+  if (!re) return <>{text}</>;
+  re.lastIndex = 0;
+  const parts: ReactNode[] = [];
+  let last = 0;
+  for (const m of text.matchAll(re)) {
+    const i = m.index ?? 0;
+    if (!m[0].length) break;
+    parts.push(text.slice(last, i), <mark key={i} className="rounded-sm bg-[#e6b450]/55 text-fg">{m[0]}</mark>);
+    last = i + m[0].length;
+  }
+  return parts.length ? <>{parts}{text.slice(last)}</> : <>{text}</>;
+}
+
+function findPattern(query: string, regex: boolean, caseSensitive: boolean): { re: RegExp | null; bad: boolean } {
+  if (!query) return { re: null, bad: false };
+  try {
+    const src = regex ? query : query.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return { re: new RegExp(src, caseSensitive ? "g" : "gi"), bad: false };
+  } catch {
+    return { re: null, bad: true };
+  }
+}
+
 type Sel = { r0: number; c0: number; r1: number; c1: number };
 const norm = (s: Sel) => ({ rMin: Math.min(s.r0, s.r1), rMax: Math.max(s.r0, s.r1), cMin: Math.min(s.c0, s.c1), cMax: Math.max(s.c0, s.c1) });
 
@@ -72,6 +97,54 @@ export function Grid(p: GridProps) {
   const dragging = useRef(false);
   const [hidden, setHidden] = useState<number[]>([]);
   const [headerMenu, setHeaderMenu] = useState<number | null>(null);
+  const [findOpen, setFindOpen] = useState(false);
+  const [findText, setFindText] = useState("");
+  const [findRegex, setFindRegex] = useState(false);
+  const [findCase, setFindCase] = useState(false);
+  const [filterRows, setFilterRows] = useState(false);
+  const [findHit, setFindHit] = useState(0);
+  const findRef = useRef<HTMLInputElement>(null);
+
+  const deferredFind = useDeferredValue(findText);
+  const pattern = useMemo(() => findPattern(deferredFind, findRegex, findCase), [deferredFind, findRegex, findCase]);
+  /** Every matching cell in the current page, in the parent's row space. */
+  const hits = useMemo(() => {
+    if (!findOpen || !pattern.re) return [] as { r: number; c: number }[];
+    const re = pattern.re;
+    const out: { r: number; c: number }[] = [];
+    for (let r = 0; r < rowCount; r++) {
+      for (let c = 0; c < columns.length; c++) {
+        re.lastIndex = 0;
+        if (re.test(cellText(getCell(r, c)))) out.push({ r, c });
+      }
+    }
+    return out;
+  }, [findOpen, pattern, rowCount, columns, getCell]);
+  /** Find's "Filter rows": displayed row indexes into the parent's row space. */
+  const visibleRows = useMemo(() => {
+    if (!findOpen || !filterRows || !pattern.re) return null;
+    return [...new Set(hits.map((h) => h.r))].sort((a, b) => a - b);
+  }, [findOpen, filterRows, pattern, hits]);
+  const displayCount = visibleRows ? visibleRows.length : rowCount;
+  const at = (r: number) => visibleRows ? visibleRows[r] : r;
+  const shownRow = (r: number) => visibleRows ? visibleRows.indexOf(r) : r;
+
+  const goHit = (delta: number) => {
+    if (!hits.length) return;
+    const i = (findHit + delta + hits.length) % hits.length;
+    setFindHit(i);
+    const r = shownRow(hits[i].r);
+    if (r < 0) return;
+    setSel({ r0: r, c0: hits[i].c, r1: r, c1: hits[i].c });
+    rv.scrollToIndex(r);
+  };
+  const openFind = (text?: string) => {
+    setFindOpen(true);
+    if (text !== undefined) setFindText(text);
+    setFindHit(0);
+    requestAnimationFrame(() => { findRef.current?.focus(); findRef.current?.select(); });
+  };
+  const closeFind = () => { setFindOpen(false); setFilterRows(false); };
 
   useEffect(() => {
     setHidden([]);
@@ -82,7 +155,7 @@ export function Grid(p: GridProps) {
     }));
   }, [columns]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const rv = useVirtualizer({ count: rowCount, getScrollElement: () => scroller.current, estimateSize: () => 24, overscan: 20 });
+  const rv = useVirtualizer({ count: displayCount, getScrollElement: () => scroller.current, estimateSize: () => 24, overscan: 20 });
   const numW = Math.max(36, String(rowCount + (p.rowOffset ?? 0)).length * 8 + 16);
   const vis = columns.map((_, i) => i).filter((i) => !hidden.includes(i));
   const total = numW + vis.reduce((a, i) => a + (widths[i] ?? 100), 0);
@@ -90,35 +163,36 @@ export function Grid(p: GridProps) {
   const range = sel ? norm(sel) : null;
   const selRows = useMemo(() => (range ? Array.from({ length: range.rMax - range.rMin + 1 }, (_, i) => range.rMin + i) : []), [range?.rMin, range?.rMax]); // eslint-disable-line react-hooks/exhaustive-deps
   const selCols = range ? Array.from({ length: range.cMax - range.cMin + 1 }, (_, i) => range.cMin + i).filter((c) => !hidden.includes(c)) : [];
-  useEffect(() => p.onSelectionChange?.(selRows), [selRows]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => p.onSelectionChange?.(selRows.map(at)), [selRows, visibleRows]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const selected = (r: number, c: number) => !!range && r >= range.rMin && r <= range.rMax && c >= range.cMin && c <= range.cMax;
   const copyAs = (fmt: Extractor) => {
     if (!range) return;
-    const rows = selRows.map((r) => selCols.map((c) => getCell(r, c)));
+    const rows = selRows.map((r) => selCols.map((c) => getCell(at(r), c)));
     copyText(extract(fmt, selCols.map((c) => columns[c].name), rows, p.table), `${rows.length} row(s) as ${fmt}`);
   };
   const startEdit = (r: number, c: number) => {
-    if (!p.onEdit || p.rowStatus?.(r) === "deleted") return;
-    const v = getCell(r, c);
+    if (!p.onEdit || p.rowStatus?.(at(r)) === "deleted") return;
+    const v = getCell(at(r), c);
     if (isObj(v) && ("$bin" in v || "$trunc" in v)) return setValueEditor({ r, c });
     setEditing({ r, c, value: v === null ? "" : typeof v === "object" ? cellText(v) : String(v) });
   };
   const commitEdit = () => {
     if (!editing) return;
-    const old = getCell(editing.r, editing.c);
+    const old = getCell(at(editing.r), editing.c);
     const v: Cell = typeof old === "number" && editing.value.trim() !== "" && !isNaN(Number(editing.value)) ? Number(editing.value) : typeof old === "boolean" && /^(true|false)$/.test(editing.value) ? editing.value === "true" : editing.value;
     const before = old === null ? "" : typeof old === "object" ? cellText(old) : String(old);
-    if (before !== editing.value) p.onEdit!(editing.r, editing.c, v);
+    if (before !== editing.value) p.onEdit!(at(editing.r), editing.c, v);
     setEditing(null);
     scroller.current?.focus();
   };
 
   const onKey = (e: React.KeyboardEvent) => {
+    if ((e.metaKey || e.ctrlKey) && e.altKey && e.code === "KeyF") { e.preventDefault(); openFind(sel ? cellFull(getCell(at(sel.r1), sel.c1)) : undefined); return; }
     if (editing || !sel) return;
     const move = (dr: number, dc: number) => {
       e.preventDefault();
-      const r = Math.min(Math.max(sel.r1 + dr, 0), rowCount - 1);
+      const r = Math.min(Math.max(sel.r1 + dr, 0), displayCount - 1);
       const pos = Math.min(Math.max(vis.indexOf(sel.c1) + dc, 0), vis.length - 1);
       const c = vis[pos] ?? 0;
       setSel(e.shiftKey ? { ...sel, r1: r, c1: c } : { r0: r, c0: c, r1: r, c1: c });
@@ -131,7 +205,7 @@ export function Grid(p: GridProps) {
     else if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); setValueEditor({ r: sel.r1, c: sel.c1 }); }
     else if (e.key === "Enter" || e.key === "F2") { e.preventDefault(); startEdit(sel.r1, sel.c1); }
     else if ((e.metaKey || e.ctrlKey) && e.key === "c") { e.preventDefault(); copyAs("TSV"); }
-    else if ((e.metaKey || e.ctrlKey) && e.key === "a") { e.preventDefault(); setSel({ r0: 0, c0: 0, r1: rowCount - 1, c1: columns.length - 1 }); }
+    else if ((e.metaKey || e.ctrlKey) && e.key === "a") { e.preventDefault(); setSel({ r0: 0, c0: 0, r1: displayCount - 1, c1: columns.length - 1 }); }
   };
 
   const cellFromEvent = (e: React.MouseEvent) => {
@@ -151,7 +225,32 @@ export function Grid(p: GridProps) {
   };
 
   return (
-    <>
+    <div className="flex h-full flex-col">
+      {findOpen && (
+        <div className="flex h-8 shrink-0 items-center gap-1.5 border-b border-line bg-panel px-2 text-[12px]">
+          <Search className="size-3.5 shrink-0 text-muted" />
+          <input
+            ref={findRef}
+            value={findText}
+            onChange={(e) => { setFindText(e.target.value); setFindHit(0); }}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") { e.preventDefault(); closeFind(); }
+              else if (e.key === "Enter") { e.preventDefault(); goHit(e.shiftKey ? -1 : 1); }
+            }}
+            placeholder="Find in current page…"
+            className="h-6 w-56 shrink-0 rounded-md border border-line bg-editor px-2 font-mono outline-none placeholder:text-muted focus:border-accent dark:border-[#4e5157]"
+          />
+          <button title="Match case" onClick={() => { setFindCase(!findCase); setFindHit(0); }} className={cn("h-6 shrink-0 rounded px-1.5 font-mono", findCase && "bg-selected")}>Aa</button>
+          <button title="Regular expression" onClick={() => { setFindRegex(!findRegex); setFindHit(0); }} className={cn("h-6 shrink-0 rounded px-1.5 font-mono", findRegex && "bg-selected")}>.*</button>
+          <label className="flex shrink-0 items-center gap-1 text-muted"><input type="checkbox" checked={filterRows} onChange={(e) => { setFilterRows(e.target.checked); setSel(null); }} />Filter rows</label>
+          <span className={cn("shrink-0", pattern.bad ? "text-danger" : "text-muted")}>{pattern.bad ? "Invalid regex" : `${hits.length} matches`}</span>
+          <IconButton title="Previous match (⇧⏎)" disabled={!hits.length} onClick={() => goHit(-1)}><ChevronUp /></IconButton>
+          <IconButton title="Next match (⏎)" disabled={!hits.length} onClick={() => goHit(1)}><ChevronDown /></IconButton>
+          <div className="flex-1" />
+          <IconButton title="Close (Esc)" onClick={closeFind}><X /></IconButton>
+        </div>
+      )}
+      <div className="relative min-h-0 flex-1">
       <CM.Root>
         <CM.Trigger asChild>
           <div
@@ -182,7 +281,8 @@ export function Grid(p: GridProps) {
               </div>
               {rv.getVirtualItems().map((vr) => {
                 const r = vr.index;
-                const st = p.rowStatus?.(r);
+                const src = at(r);
+                const st = p.rowStatus?.(src);
                 return (
                   <div
                     key={r}
@@ -194,10 +294,10 @@ export function Grid(p: GridProps) {
                       onMouseDown={() => setSel({ r0: r, c0: 0, r1: r, c1: columns.length - 1 })}
                       className={cn("sticky left-0 z-[1] shrink-0 border-r border-line bg-panel pr-2 text-right leading-6 text-muted", selRows.includes(r) && "text-fg")}
                     >
-                      {r + 1 + (p.rowOffset ?? 0)}
+                      {src + 1 + (p.rowOffset ?? 0)}
                     </div>
                     {vis.map((c) => {
-                      const v = getCell(r, c);
+                      const v = getCell(src, c);
                       const isEditing = editing?.r === r && editing.c === c;
                       return (
                         <div
@@ -217,7 +317,7 @@ export function Grid(p: GridProps) {
                           className={cn(
                             "relative shrink-0 truncate border-r border-line/60 px-2 leading-6",
                             typeof v === "number" && "text-right",
-                            p.isModified?.(r, c) && "bg-modified",
+                            p.isModified?.(src, c) && "bg-modified",
                             selected(r, c) && "bg-selected",
                             (v === null || (isObj(v) && ("$bin" in v || "$default" in v))) && "text-muted italic",
                           )}
@@ -236,7 +336,7 @@ export function Grid(p: GridProps) {
                               className="absolute inset-0 border-2 border-accent bg-editor px-1.5 outline-none"
                             />
                           ) : (
-                            cellText(v)
+                            <FindMark text={cellText(v)} re={findOpen ? pattern.re : null} />
                           )}
                         </div>
                       );
@@ -245,7 +345,7 @@ export function Grid(p: GridProps) {
                 );
               })}
             </div>
-            {rowCount === 0 && <div className="absolute inset-x-0 top-12 text-center font-sans text-muted">No rows</div>}
+            {displayCount === 0 && <div className="absolute inset-x-0 top-12 text-center font-sans text-muted">No rows</div>}
           </div>
         </CM.Trigger>
         <CM.Content>
@@ -257,6 +357,8 @@ export function Grid(p: GridProps) {
             </>
           )}
           {headerMenu === null && hidden.length > 0 && <><CM.Item onSelect={() => setHidden([])}>Show All Columns ({hidden.length} hidden)</CM.Item><CM.Sep /></>}
+          <CM.Item shortcut="⌥⌘F" onSelect={() => openFind(sel ? cellFull(getCell(at(sel.r1), sel.c1)) : undefined)}>Find…</CM.Item>
+          <CM.Sep />
           <CM.Item shortcut="⌘C" onSelect={() => copyAs("TSV")} disabled={!sel}>Copy</CM.Item>
           <CM.Sub label="Copy As">
             {EXTRACTORS.map((f) => <CM.Item key={f} onSelect={() => copyAs(f)}>{f}</CM.Item>)}
@@ -265,22 +367,24 @@ export function Grid(p: GridProps) {
           {p.onEdit && (
             <>
               <CM.Item shortcut="⏎" onSelect={() => sel && startEdit(sel.r1, sel.c1)} disabled={!sel}>Edit</CM.Item>
-              <CM.Item onSelect={() => sel && p.onEdit!(sel.r1, sel.c1, null)} disabled={!sel || columns[sel.c1]?.nullable === false}>Set NULL</CM.Item>
+              <CM.Item onSelect={() => sel && p.onEdit!(at(sel.r1), sel.c1, null)} disabled={!sel || columns[sel.c1]?.nullable === false}>Set NULL</CM.Item>
             </>
           )}
-          {sel && p.menu?.(sel.r1, sel.c1, { rows: selRows, cols: selCols })}
+          {sel && p.menu?.(at(sel.r1), sel.c1, { rows: selRows.map(at), cols: selCols })}
         </CM.Content>
       </CM.Root>
+      {!findOpen && <IconButton title="Find on Current Page (⌥⌘F)" className="absolute top-1 right-3 z-20 bg-panel/80" onClick={() => openFind()}><Search /></IconButton>}
+      </div>
       {valueEditor && (
         <ValueEditor
           column={columns[valueEditor.c]}
-          value={getCell(valueEditor.r, valueEditor.c)}
-          loadFull={p.loadFull ? () => p.loadFull!(valueEditor.r, valueEditor.c) : undefined}
+          value={getCell(at(valueEditor.r), valueEditor.c)}
+          loadFull={p.loadFull ? () => p.loadFull!(at(valueEditor.r), valueEditor.c) : undefined}
           onClose={() => setValueEditor(null)}
-          onSave={p.onEdit && p.rowStatus?.(valueEditor.r) !== "deleted" ? (v) => { p.onEdit!(valueEditor.r, valueEditor.c, v); setValueEditor(null); } : undefined}
+          onSave={p.onEdit && p.rowStatus?.(at(valueEditor.r)) !== "deleted" ? (v) => { p.onEdit!(at(valueEditor.r), valueEditor.c, v); setValueEditor(null); } : undefined}
         />
       )}
-    </>
+    </div>
   );
 }
 
