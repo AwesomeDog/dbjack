@@ -68,6 +68,33 @@ function findPattern(query: string, regex: boolean, caseSensitive: boolean): { r
   }
 }
 
+type AggKey = "count" | "sum" | "avg" | "median" | "min" | "max";
+const AGGS: { key: AggKey; label: string }[] = [
+  { key: "count", label: "Count" }, { key: "sum", label: "Sum" }, { key: "avg", label: "Avg" },
+  { key: "median", label: "Median" }, { key: "min", label: "Min" }, { key: "max", label: "Max" },
+];
+
+/** Built-in aggregations over the selected cells; numeric stats use only numeric values. */
+function aggregate(cells: Cell[]): Record<AggKey, number | null> {
+  const nums: number[] = [];
+  for (const v of cells) {
+    if (typeof v === "number" && Number.isFinite(v)) nums.push(v);
+    else if (typeof v === "string" && v.trim() !== "" && Number.isFinite(Number(v))) nums.push(Number(v));
+  }
+  if (!nums.length) return { count: cells.length, sum: null, avg: null, median: null, min: null, max: null };
+  const sum = nums.reduce((a, b) => a + b, 0);
+  const sorted = [...nums].sort((a, b) => a - b);
+  const mid = sorted.length >> 1;
+  return {
+    count: cells.length, sum, avg: sum / nums.length,
+    median: sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2,
+    min: sorted[0], max: sorted[sorted.length - 1],
+  };
+}
+
+const aggText = (n: number | null) => n === null ? "—" : Number(n.toPrecision(12)).toLocaleString();
+const aggRaw = (n: number | null) => n === null ? "" : String(Number(n.toPrecision(12)));
+
 type Sel = { r0: number; c0: number; r1: number; c1: number };
 const norm = (s: Sel) => ({ rMin: Math.min(s.r0, s.r1), rMax: Math.max(s.r0, s.r1), cMin: Math.min(s.c0, s.c1), cMax: Math.max(s.c0, s.c1) });
 
@@ -165,6 +192,23 @@ export function Grid(p: GridProps) {
   const selCols = range ? Array.from({ length: range.cMax - range.cMin + 1 }, (_, i) => range.cMin + i).filter((c) => !hidden.includes(c)) : [];
   useEffect(() => p.onSelectionChange?.(selRows.map(at)), [selRows, visibleRows]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [aggregator, setAggregator] = useState<AggKey>("sum");
+  const deferredSel = useDeferredValue(sel);
+  /** Aggregations follow the selection with a slight delay so dragging stays smooth. */
+  const agg = useMemo(() => {
+    if (!deferredSel) return null;
+    const rg = norm(deferredSel);
+    const cols = columns.map((_, i) => i).filter((i) => !hidden.includes(i) && i >= rg.cMin && i <= rg.cMax);
+    const cells: Cell[] = [];
+    for (let r = rg.rMin; r <= rg.rMax && r < displayCount; r++) for (const c of cols) cells.push(getCell(at(r), c));
+    return aggregate(cells);
+  }, [deferredSel, displayCount, getCell, hidden, columns, visibleRows]); // eslint-disable-line react-hooks/exhaustive-deps
+  const aggItems = AGGS.map((a) => ({ ...a, text: aggText(agg?.[a.key] ?? null), raw: aggRaw(agg?.[a.key] ?? null) }));
+  const copyAgg = (key?: AggKey) => {
+    const item = aggItems.find((a) => a.key === (key ?? aggregator));
+    if (item?.raw) copyText(item.raw, `${item.label} of selection`);
+  };
+
   const selected = (r: number, c: number) => !!range && r >= range.rMin && r <= range.rMax && c >= range.cMin && c <= range.cMax;
   const copyAs = (fmt: Extractor) => {
     if (!range) return;
@@ -189,6 +233,7 @@ export function Grid(p: GridProps) {
 
   const onKey = (e: React.KeyboardEvent) => {
     if ((e.metaKey || e.ctrlKey) && e.altKey && e.code === "KeyF") { e.preventDefault(); openFind(sel ? cellFull(getCell(at(sel.r1), sel.c1)) : undefined); return; }
+    if ((e.metaKey || e.ctrlKey) && e.altKey && e.code === "KeyC") { e.preventDefault(); copyAgg(); return; }
     if (editing || !sel) return;
     const move = (dr: number, dc: number) => {
       e.preventDefault();
@@ -363,6 +408,7 @@ export function Grid(p: GridProps) {
           <CM.Sub label="Copy As">
             {EXTRACTORS.map((f) => <CM.Item key={f} onSelect={() => copyAs(f)}>{f}</CM.Item>)}
           </CM.Sub>
+          <CM.Item shortcut="⌥⌘C" disabled={!aggItems.find((a) => a.key === aggregator)?.raw} onSelect={() => copyAgg()}>Copy {aggItems.find((a) => a.key === aggregator)?.label} of Selection</CM.Item>
           <CM.Item shortcut="⇧⏎" onSelect={() => sel && setValueEditor({ r: sel.r1, c: sel.c1 })} disabled={!sel}>Open Value Editor</CM.Item>
           {p.onEdit && (
             <>
@@ -375,6 +421,22 @@ export function Grid(p: GridProps) {
       </CM.Root>
       {!findOpen && <IconButton title="Find on Current Page (⌥⌘F)" className="absolute top-1 right-3 z-20 bg-panel/80" onClick={() => openFind()}><Search /></IconButton>}
       </div>
+      {range && (
+        <div className="flex h-7 shrink-0 items-center gap-1 overflow-x-auto border-t border-line bg-panel px-2 text-[12px]">
+          <span className="shrink-0 text-muted">Aggregations</span>
+          {aggItems.map((a) => (
+            <button
+              key={a.key}
+              title={`Copy ${a.label} of selection and use it as the ⌥⌘C default`}
+              onClick={() => { setAggregator(a.key); if (a.raw) copyText(a.raw, `${a.label} of selection`); }}
+              className={cn("flex h-5 shrink-0 items-center gap-1 rounded px-1.5 hover:bg-hover", aggregator === a.key && "bg-selected")}
+            >
+              <span className="text-muted">{a.label}</span><span className="font-mono">{a.text}</span>
+            </button>
+          ))}
+          <span className="ml-auto shrink-0 text-muted">⌥⌘C copies {aggItems.find((a) => a.key === aggregator)?.label}</span>
+        </div>
+      )}
       {valueEditor && (
         <ValueEditor
           column={columns[valueEditor.c]}
