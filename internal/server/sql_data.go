@@ -3,6 +3,7 @@ package server
 import (
 	"context"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/http"
@@ -194,7 +195,7 @@ type dml struct {
 	expect  bool // must affect exactly one row
 }
 
-func buildDML(engine string, req submitReq, order []string, hasKey bool) []dml {
+func buildDML(engine string, req submitReq, order []string, hasKey bool, binaryCols map[string]bool) []dml {
 	q := qualified(engine, req.NS, req.Object)
 	var out []dml
 	n := 0
@@ -202,10 +203,24 @@ func buildDML(engine string, req submitReq, order []string, hasKey bool) []dml {
 		n++
 		return placeholder(engine, n)
 	}
+	// Text and UUID display types are views over bytes: send binary columns back as bytes.
+	value := func(k string, v any) any {
+		v = cellValue(v)
+		s, ok := v.(string)
+		if !ok || !binaryCols[k] {
+			return v
+		}
+		if len(s) == 36 && s[8] == '-' && s[13] == '-' && s[18] == '-' && s[23] == '-' {
+			if b, err := hex.DecodeString(strings.ReplaceAll(s, "-", "")); err == nil {
+				return b
+			}
+		}
+		return []byte(s)
+	}
 	where := func(key map[string]any, args *[]any, prev *[]string) string {
 		var parts, pparts []string
 		for _, k := range sortedKeys(key, order) {
-			v := cellValue(key[k])
+			v := value(k, key[k])
 			if v == nil {
 				parts = append(parts, quoteIdent(engine, k)+" IS NULL")
 				pparts = append(pparts, quoteIdent(engine, k)+" IS NULL")
@@ -232,7 +247,7 @@ func buildDML(engine string, req submitReq, order []string, hasKey bool) []dml {
 				psets = append(psets, quoteIdent(engine, k)+" = DEFAULT")
 				continue
 			}
-			v := cellValue(u.Set[k])
+			v := value(k, u.Set[k])
 			if v == nil { // a nil parameter is typed nvarchar by SQL Server, which binary / GUID columns reject
 				sets = append(sets, quoteIdent(engine, k)+" = NULL")
 				psets = append(psets, quoteIdent(engine, k)+" = NULL")
@@ -265,7 +280,7 @@ func buildDML(engine string, req submitReq, order []string, hasKey bool) []dml {
 				pvals = append(pvals, "DEFAULT")
 				continue
 			}
-			v := cellValue(ins[k])
+			v := value(k, ins[k])
 			cols = append(cols, quoteIdent(engine, k))
 			if v == nil {
 				vals = append(vals, "NULL")
@@ -327,14 +342,18 @@ func (s *server) handleDataSubmit(w http.ResponseWriter, r *http.Request) {
 		}
 		info, _ := d.tableInfo(ctx, req.NS, req.Object)
 		var order []string
+		binaryCols := map[string]bool{}
 		hasKey := false
 		if info != nil {
 			for _, c := range info.Columns {
 				order = append(order, c.Name)
+				if binaryType(strings.ToUpper(c.Type)) {
+					binaryCols[c.Name] = true
+				}
 			}
 			hasKey = len(info.key()) > 0
 		}
-		stmts := buildDML(d.Engine, req, order, hasKey)
+		stmts := buildDML(d.Engine, req, order, hasKey, binaryCols)
 		for _, st := range stmts {
 			resp.Statements = append(resp.Statements, st.preview)
 		}

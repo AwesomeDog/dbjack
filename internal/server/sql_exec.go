@@ -447,6 +447,10 @@ func sqlCell(v any, typ, engine string) any {
 	case nil:
 		return nil
 	case []byte:
+		// Detect mode: 16-byte binary values are shown as UUIDs before text detection.
+		if len(x) == 16 && (t == "" || t == "BYTEA" || binaryType(t)) && t != "BIT" && t != "GEOMETRY" {
+			return uuid(x)
+		}
 		if engine == "mysql" {
 			switch {
 			case strings.Contains(t, "INT") || t == "YEAR":
@@ -469,7 +473,7 @@ func sqlCell(v any, typ, engine string) any {
 		if engine == "sqlserver" && t == "UNIQUEIDENTIFIER" && len(x) == 16 {
 			return guid(x)
 		}
-		if printable(x) && !binaryType(t) {
+		if printable(x) {
 			return strCell(string(x))
 		}
 		return binCell(x)
@@ -499,9 +503,14 @@ func sqlCell(v any, typ, engine string) any {
 	}
 }
 
-// binaryType reports column types whose bytes are never shown as text.
+// binaryType reports declared binary column types.
 func binaryType(t string) bool {
 	return strings.Contains(t, "BLOB") || strings.Contains(t, "BINARY") || t == "RAW" || t == "LONG RAW" || t == "IMAGE" || t == "BFILE"
+}
+
+// uuid formats 16 binary bytes as a big-endian UUID.
+func uuid(b []byte) string {
+	return fmt.Sprintf("%X-%X-%X-%X-%X", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
 // guid formats a SQL Server UNIQUEIDENTIFIER (first three groups little-endian).
