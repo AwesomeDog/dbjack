@@ -1,7 +1,8 @@
-import { FileCode, SquareTerminal, Table2, X } from "lucide-react";
+import { FileCode, Network, SquareTerminal, Table2, X } from "lucide-react";
 import { ConsoleEditor } from "./Console";
 import { DataEditor } from "./DataEditor";
 import { DdlView } from "./DdlView";
+import { DiagramView } from "./Diagram";
 import { copyText } from "../components/Grid";
 import { cn, colorSolid, dsLabel, tintStyle } from "../lib";
 import { RedisKeyEditor } from "./RedisKeyEditor";
@@ -19,20 +20,20 @@ export function EditorArea() {
       <div className="flex h-9 shrink-0 items-end overflow-x-auto border-b border-line bg-panel">
         {tabs.map((t) => {
           const d = datasources.find((x) => x.id === t.ds);
-          const Icon = t.kind === "console" ? SquareTerminal : t.kind === "data" ? Table2 : FileCode;
+          const Icon = t.kind === "console" ? SquareTerminal : t.kind === "data" ? Table2 : t.kind === "diagram" ? Network : FileCode;
           const active = t.id === activeId;
           return (
             <CM.Root key={t.id}>
               <CM.Trigger asChild>
                 <div
                   onMouseDown={(e) => (e.button === 1 ? closeTab(t.id) : e.button === 0 && useStore.setState({ activeId: t.id }))}
-                  title={`${d ? dsLabel(d) : "?"} · ${t.ns.join(".")}${t.kind !== "console" ? " · " + t.object : ""}`}
+                  title={`${d ? dsLabel(d) : "?"} · ${t.ns.join(".")}${"object" in t ? " · " + t.object : ""}`}
                   style={tintStyle(d)}
                   className={cn("group relative flex h-9 shrink-0 cursor-default items-center gap-1.5 border-r border-line px-3", active ? "bg-editor" : "hover:bg-hover")}
                 >
                   {active && <div className="absolute inset-x-0 bottom-0 h-0.5 bg-accent" />}
                   {d?.color && <div className="absolute inset-x-0 top-0 h-0.5" style={{ background: colorSolid[d.color] }} />}
-                  <Icon className={cn("size-4", t.kind === "console" ? "text-muted" : t.kind === "data" ? "text-[#548af7]" : "text-[#d9a343]")} />
+                  <Icon className={cn("size-4", t.kind === "console" ? "text-muted" : t.kind === "data" ? "text-[#548af7]" : t.kind === "diagram" ? "text-[#5fb865]" : "text-[#d9a343]")} />
                   <span className="max-w-48 truncate">{tabTitle(t)}</span>
                   <button onMouseDown={(e) => e.stopPropagation()} onClick={() => closeTab(t.id)} className="rounded p-0.5 opacity-0 group-hover:opacity-70 hover:bg-hover hover:opacity-100">
                     <X className="size-3" />
@@ -66,6 +67,7 @@ function TabBody({ tab }: { tab: Tab }) {
   if (!d) return null;
   if (tab.kind === "console") return <ConsoleEditor tab={tab} d={d} />;
   if (tab.kind === "ddl") return <DdlView tab={tab} d={d} />;
+  if (tab.kind === "diagram") return <DiagramView tab={tab} d={d} />;
   if (d.engine === "redis") return <RedisKeyEditor tab={tab} d={d} />;
   return <DataEditor tab={tab} d={d} />;
 }

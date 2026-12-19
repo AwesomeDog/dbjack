@@ -31,8 +31,12 @@ export interface DdlTab extends TabBase {
   object: string;
   objectKind: NodeKind;
 }
-export type Tab = ConsoleTab | DataTab | DdlTab;
-type NewTab = (Omit<ConsoleTab, "id" | "title" | "text" | "tx"> & Partial<ConsoleTab>) | (Omit<DataTab, "id" | "filter" | "order" | "page"> & Partial<DataTab>) | Omit<DdlTab, "id">;
+export interface DiagramTab extends TabBase {
+  kind: "diagram";
+  focus?: string;
+}
+export type Tab = ConsoleTab | DataTab | DdlTab | DiagramTab;
+type NewTab = (Omit<ConsoleTab, "id" | "title" | "text" | "tx"> & Partial<ConsoleTab>) | (Omit<DataTab, "id" | "filter" | "order" | "page"> & Partial<DataTab>) | Omit<DdlTab, "id"> | Omit<DiagramTab, "id">;
 
 export interface Settings {
   pageSize: number;
@@ -223,7 +227,9 @@ export function confirmAsk(message: string, ok = "OK"): Promise<boolean> {
 }
 
 export function tabTitle(t: Tab): string {
-  return t.kind === "console" ? t.title : t.object;
+  if (t.kind === "console") return t.title;
+  if (t.kind === "diagram") return `Diagram · ${t.ns.join(".")}`;
+  return t.object;
 }
 
 // ---------- Explorer cache ----------
@@ -273,7 +279,15 @@ export async function scanRedis(ds: string, db: string, reset = false) {
 
 export function openTab(t: NewTab) {
   const s = get();
-  if (t.kind !== "console") {
+  if (t.kind === "diagram") {
+    const hit = s.tabs.find((x) => x.kind === "diagram" && x.ds === t.ds && x.ns.join("/") === t.ns.join("/"));
+    if (hit) {
+      if (t.focus) updateTab(hit.id, { focus: t.focus });
+      set({ activeId: hit.id });
+      return hit.id;
+    }
+  }
+  if (t.kind === "data" || t.kind === "ddl") {
     const hit = s.tabs.find((x) => x.kind === t.kind && x.ds === t.ds && x.ns.join("/") === t.ns.join("/") && "object" in x && x.object === t.object);
     if (hit) {
       if (t.kind === "data") {
@@ -300,7 +314,7 @@ export function openTab(t: NewTab) {
     tab = { tx: "auto", text: d ? defaultConsoleText(d.engine) : "", ...t, id, title: t.title ?? `${d ? dsLabel(d) : "console"}${n ? ` [${n + 1}]` : ""}` } as ConsoleTab;
   } else if (t.kind === "data") {
     tab = { filter: "", order: "", page: 0, ...t, id } as DataTab;
-  } else tab = { ...t, id };
+  } else tab = { ...t, id } as Tab;
   set({ tabs: [...s.tabs, tab], activeId: id });
   return id;
 }
@@ -326,7 +340,7 @@ export function closeTabs(keep: (t: Tab) => boolean) {
   set({ tabs, activeId: tabs.some((t) => t.id === s.activeId) ? s.activeId : tabs[0]?.id });
 }
 
-export function updateTab(id: string, patch: Partial<ConsoleTab> | Partial<DataTab>) {
+export function updateTab(id: string, patch: Partial<ConsoleTab> | Partial<DataTab> | Partial<DdlTab> | Partial<DiagramTab>) {
   set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? ({ ...t, ...patch } as Tab) : t)) }));
 }
 
@@ -376,7 +390,7 @@ export function tabUrl(t: Tab): string {
   const enc = encodeURIComponent;
   let p = `${basePath}/${t.kind}/${enc(d.name)}@${d.id}/${t.ns.map(enc).join("/")}`;
   const q = new URLSearchParams();
-  if (t.kind !== "console") {
+  if (t.kind === "data" || t.kind === "ddl") {
     p += `/${enc(t.object)}`;
     q.set("okind", t.objectKind);
     if (t.kind === "data") {
@@ -386,7 +400,7 @@ export function tabUrl(t: Tab): string {
       if (t.size) q.set("size", String(t.size));
       if (t.projection) q.set("projection", t.projection);
     }
-  }
+  } else if (t.kind === "diagram" && t.focus) q.set("focus", t.focus);
   const qs = q.toString();
   return p + (qs ? `?${qs}` : "");
 }
@@ -394,7 +408,7 @@ export function tabUrl(t: Tab): string {
 function openFromUrl() {
   const rest = location.pathname.slice(basePath.length).split("/").filter(Boolean).map(decodeURIComponent);
   const [kind, dsRef, ...tail] = rest;
-  if (!kind || !dsRef || !["data", "ddl", "console"].includes(kind)) return;
+  if (!kind || !dsRef || !["data", "ddl", "console", "diagram"].includes(kind)) return;
   const id = dsRef.split("@").pop()!;
   const d = dsById(id);
   if (!d) {
@@ -411,6 +425,7 @@ function openFromUrl() {
     else newConsole(d.id, ns, q.get("q") ?? undefined);
     return;
   }
+  if (kind === "diagram") { openTab({ kind: "diagram", ds: d.id, ns, focus: q.get("focus") ?? undefined }); return; }
   const object = tail.slice(depth).join("/");
   if (!object) return;
   const okind = q.get("okind");

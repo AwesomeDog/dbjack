@@ -8,7 +8,7 @@ import type { DataSource, Engine, NodeKind, TableInfo, TreeNode } from "./lib";
 import { api, cn, colorSolid, colorTint, dbSchemas, dsLabel, isSql, qualified, quoteIdent, readOnly, sqlLiteral } from "./lib";
 import type { RedisScan } from "./store";
 import {
-  insertIntoConsole, invalidateTree, loadChildren, newConsole, nodeKey, openDialog, openTab, scanRedis, setStatus, useStore,
+  defaultNS, insertIntoConsole, invalidateTree, loadChildren, newConsole, nodeKey, openDialog, openTab, scanRedis, setStatus, useStore,
 } from "./store";
 import { insertTemplate } from "./editors/Console";
 import { CM, DM, IconButton, Input } from "./components/ui";
@@ -367,6 +367,14 @@ function NodeMenu({ row, selected, rows, onRefresh }: { row: Row; selected: stri
     );
   }
   if (DDL_KINDS.includes(n.kind) && sql) add(<CM.Item key="ddl" onSelect={() => openTab({ kind: "ddl", ds: d.id, ns: n.ns, object: n.object!, objectKind: n.kind })}>Go to DDL</CM.Item>);
+  if (sql && (n.kind === "datasource" || isContainer || ["table", "view", "matview"].includes(n.kind))) {
+    const dns = n.kind === "datasource" ? defaultNS(d) : dbSchemas(e) && n.kind === "database" ? [n.ns[0], defaultNS(d)[1]] : n.ns;
+    add(
+      <CM.Sub key="diagram" label="Diagrams">
+        <CM.Item onSelect={() => openTab({ kind: "diagram", ds: d.id, ns: dns, focus: ["table", "view", "matview"].includes(n.kind) ? n.object : undefined })}>Show Visualization</CM.Item>
+      </CM.Sub>,
+    );
+  }
   if (n.kind === "table" && sql && !ro) add(<CM.Item key="mod" onSelect={() => openDialog({ kind: "modify", ds: d.id, ns: n.ns, table: n.object })}>Modify Table…</CM.Item>);
   if ((n.kind === "database" && (e === "mysql" || dbSchemas(e))) || (n.kind === "schema" && dbSchemas(e))) {
     const target = n.kind === "schema" ? "schema" : "database";

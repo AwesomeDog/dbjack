@@ -61,7 +61,7 @@ All data sources are native URIs. The same binary handles every engine; capabili
 
 ## Features
 
-Six jobs, and nothing else: **connect, find objects, read data, edit data, change schema, move data.** The interface follows a desktop GUI database client — Query Console, Data Editor, Services, Live Templates — so existing muscle memory carries over to the browser.
+Six jobs: **connect, find objects, read data, edit data, change schema, move data.** The interface follows a desktop GUI database client — Query Console, Data Editor, Services, Live Templates — so existing muscle memory carries over to the browser.
 
 ### Query Console and SQL editor
 
@@ -179,7 +179,7 @@ Lighter than an IDE, broader than a single-engine admin, easier to deploy than a
 
 | Tool | Where dbjack fits |
 |---|---|
-| **DataGrip** / desktop GUI clients | Adds web access, single-binary deployment, embedding and deep links; drops IDE features (refactoring, VCS, debugging, ER design) |
+| **DataGrip** / desktop GUI clients | Adds web access, single-binary deployment, embedding and deep links; drops IDE features (refactoring, VCS, debugging) |
 | **phpMyAdmin** | Eight engines instead of one, less UI, streaming import / export, no PHP stack |
 | **Django Admin** and similar CRUD back offices | No framework or ORM lock-in and no model registration code — it connects directly to any data store |
 
@@ -191,7 +191,7 @@ For self-hosted, browser-based database administration, yes: it covers the same 
 
 ### Is dbjack a DataGrip alternative?
 
-For developers who want a lightweight multi-engine database client in a browser, yes — same terms and interactions (Query Console, Data Editor, Services, Live Templates), plus shareable deep links and mounting inside an app. It is not an IDE: no refactoring, VCS, debugging or ER diagrams.
+For developers who want a lightweight multi-engine database client in a browser, yes — same terms and interactions (Query Console, Data Editor, Services, Live Templates), plus shareable deep links and mounting inside an app. It is not an IDE: no refactoring, VCS or debugging.
 
 ### Can I use it as a self-hosted admin panel for my app?
 
@@ -219,7 +219,7 @@ No — Elasticsearch is read-only through ES SQL. Query Console, browsing, Expla
 
 ## What dbjack does not do
 
-DBA operations (replication, binlog, HA, backup scheduling, monitoring), admin panels for server sessions, built-in accounts and RBAC, BI / reports / charts / ER diagrams, Explain visualization, IDE features, theme customization, custom keymaps, a plugin system, long-tail import formats, Mongo JS scripts / transactions / GridFS, and Redis modules. Settings, Query History and custom Live Templates live locally in the browser; the server keeps only in-process session and execution state.
+DBA operations (replication, binlog, HA, backup scheduling, monitoring), admin panels for server sessions, built-in accounts and RBAC, BI / reports / charts, Explain visualization, IDE features, theme customization, custom keymaps, a plugin system, long-tail import formats, Mongo JS scripts / transactions / GridFS, and Redis modules. Settings, Query History and custom Live Templates live locally in the browser; the server keeps only in-process session and execution state.
 
 ## Development
 
