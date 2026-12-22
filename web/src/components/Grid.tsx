@@ -233,7 +233,6 @@ export function Grid(p: GridProps) {
 
   const onKey = (e: React.KeyboardEvent) => {
     if ((e.metaKey || e.ctrlKey) && e.altKey && e.code === "KeyF") { e.preventDefault(); openFind(sel ? cellFull(getCell(at(sel.r1), sel.c1)) : undefined); return; }
-    if ((e.metaKey || e.ctrlKey) && e.altKey && e.code === "KeyC") { e.preventDefault(); copyAgg(); return; }
     if (editing || !sel) return;
     const move = (dr: number, dc: number) => {
       e.preventDefault();
@@ -249,8 +248,6 @@ export function Grid(p: GridProps) {
     else if (e.key === "ArrowRight") move(0, 1);
     else if (e.key === "Enter" && e.shiftKey) { e.preventDefault(); setValueEditor({ r: sel.r1, c: sel.c1 }); }
     else if (e.key === "Enter" || e.key === "F2") { e.preventDefault(); startEdit(sel.r1, sel.c1); }
-    else if ((e.metaKey || e.ctrlKey) && e.key === "c") { e.preventDefault(); copyAs("TSV"); }
-    else if ((e.metaKey || e.ctrlKey) && e.key === "a") { e.preventDefault(); setSel({ r0: 0, c0: 0, r1: displayCount - 1, c1: columns.length - 1 }); }
   };
 
   const cellFromEvent = (e: React.MouseEvent) => {
@@ -404,11 +401,11 @@ export function Grid(p: GridProps) {
           {headerMenu === null && hidden.length > 0 && <><CM.Item onSelect={() => setHidden([])}>Show All Columns ({hidden.length} hidden)</CM.Item><CM.Sep /></>}
           <CM.Item shortcut="⌥⌘F" onSelect={() => openFind(sel ? cellFull(getCell(at(sel.r1), sel.c1)) : undefined)}>Find…</CM.Item>
           <CM.Sep />
-          <CM.Item shortcut="⌘C" onSelect={() => copyAs("TSV")} disabled={!sel}>Copy</CM.Item>
+          <CM.Item onSelect={() => copyAs("TSV")} disabled={!sel}>Copy</CM.Item>
           <CM.Sub label="Copy As">
             {EXTRACTORS.map((f) => <CM.Item key={f} onSelect={() => copyAs(f)}>{f}</CM.Item>)}
           </CM.Sub>
-          <CM.Item shortcut="⌥⌘C" disabled={!aggItems.find((a) => a.key === aggregator)?.raw} onSelect={() => copyAgg()}>Copy {aggItems.find((a) => a.key === aggregator)?.label} of Selection</CM.Item>
+          <CM.Item disabled={!aggItems.find((a) => a.key === aggregator)?.raw} onSelect={() => copyAgg()}>Copy {aggItems.find((a) => a.key === aggregator)?.label} of Selection</CM.Item>
           <CM.Item shortcut="⇧⏎" onSelect={() => sel && setValueEditor({ r: sel.r1, c: sel.c1 })} disabled={!sel}>Open Value Editor</CM.Item>
           {p.onEdit && (
             <>
@@ -427,14 +424,13 @@ export function Grid(p: GridProps) {
           {aggItems.map((a) => (
             <button
               key={a.key}
-              title={`Copy ${a.label} of selection and use it as the ⌥⌘C default`}
+              title={`Copy ${a.label} of selection and make it the default Copy aggregation`}
               onClick={() => { setAggregator(a.key); if (a.raw) copyText(a.raw, `${a.label} of selection`); }}
               className={cn("flex h-5 shrink-0 items-center gap-1 rounded px-1.5 hover:bg-hover", aggregator === a.key && "bg-selected")}
             >
               <span className="text-muted">{a.label}</span><span className="font-mono">{a.text}</span>
             </button>
           ))}
-          <span className="ml-auto shrink-0 text-muted">⌥⌘C copies {aggItems.find((a) => a.key === aggregator)?.label}</span>
         </div>
       )}
       {valueEditor && (
