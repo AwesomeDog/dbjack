@@ -10,6 +10,9 @@ require (
 	github.com/microsoft/go-mssqldb v1.12.0
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/sijms/go-ora/v2 v2.9.0
+	github.com/twmb/franz-go v1.22.5
+	github.com/twmb/franz-go/pkg/kadm v1.20.1
+	github.com/twmb/franz-go/pkg/kmsg v1.15.3
 	go.mongodb.org/mongo-driver/v2 v2.10.1
 	gopkg.in/yaml.v3 v3.0.1
 	modernc.org/sqlite v1.63.0
@@ -26,10 +29,11 @@ require (
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.3 // indirect
-	github.com/klauspost/compress v1.20.3 // indirect
+	github.com/klauspost/compress v1.20.5 // indirect
 	github.com/kr/text v0.2.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect
+	github.com/pierrec/lz4/v4 v4.1.34 // indirect
 	github.com/remyoudompheng/bigfft v0.0.0-20230129092748-24d4a6f8daec // indirect
 	github.com/rogpeppe/go-internal v1.16.0 // indirect
 	github.com/shopspring/decimal v1.4.0 // indirect

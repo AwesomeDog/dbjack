@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -145,7 +146,18 @@ func (d *dataSource) esClient() (*http.Client, error) {
 	if d.es != nil {
 		return d.es, nil
 	}
-	q := d.uri.Query()
+	cfg, err := uriTLS(d.uri.Query())
+	if err != nil {
+		return nil, err
+	}
+	tr := http.DefaultTransport.(*http.Transport).Clone()
+	tr.TLSClientConfig = cfg
+	d.es = &http.Client{Transport: tr}
+	return d.es, nil
+}
+
+// uriTLS reads the tlsCAFile / tlsInsecure URI parameters (Elasticsearch, Kafka).
+func uriTLS(q url.Values) (*tls.Config, error) {
 	cfg := &tls.Config{InsecureSkipVerify: q.Get("tlsInsecure") == "true"}
 	if f := q.Get("tlsCAFile"); f != "" {
 		pem, err := os.ReadFile(f)
@@ -157,10 +169,7 @@ func (d *dataSource) esClient() (*http.Client, error) {
 			return nil, fmt.Errorf("tlsCAFile %s: no certificates found", f)
 		}
 	}
-	tr := http.DefaultTransport.(*http.Transport).Clone()
-	tr.TLSClientConfig = cfg
-	d.es = &http.Client{Transport: tr}
-	return d.es, nil
+	return cfg, nil
 }
 
 // esDo sends a JSON request to the cluster; out receives the decoded response (numbers as json.Number).

@@ -8,6 +8,7 @@ import { copyText } from "../components/Grid";
 import { ImportDialog } from "./ImportDialog";
 import type { LiveTemplate, Result } from "../lib";
 import { api, BUILTIN_TEMPLATES, cellFull, cn, colorSolid, dsLabel, engineLabel, isSql, quoteIdent, sqlLiteral } from "../lib";
+import { CreateTopicDialog } from "../editors/Kafka";
 import { ModifyTableDialog } from "./ModifyTableDialog";
 import { RunScriptDialog } from "./RunScriptDialog";
 import { SearchEverywhere } from "./SearchEverywhere";
@@ -55,6 +56,7 @@ function DialogSwitch({ dialog }: { dialog: DialogState }) {
     case "import": return <ImportDialog {...dialog} />;
     case "copyTable": return <CopyTableDialog {...dialog} />;
     case "runScript": return <RunScriptDialog {...dialog} />;
+    case "kafkaTopic": return <CreateTopicDialog {...dialog} />;
   }
 }
 

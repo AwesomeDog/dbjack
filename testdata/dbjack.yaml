@@ -23,3 +23,5 @@ datasources:
     color: yellow
   - name: search
     uri: "http://elastic:dbjack@127.0.0.1:19200"
+  - name: stream
+    uri: "kafka://127.0.0.1:19092"

@@ -19,7 +19,7 @@ interface SearchItem {
   run: () => void;
 }
 
-const DATA = ["table", "view", "matview", "collection"];
+const DATA = ["table", "view", "matview", "collection", "topic", "group"];
 
 export function SearchEverywhere() {
   const datasources = useStore((s) => s.datasources);
@@ -74,7 +74,7 @@ export function SearchEverywhere() {
       }
     }
     const act = (label: string, run: () => void, detail?: string): SearchItem => ({ key: "a:" + label, group: "Actions", label, detail, run });
-    if (activeDs) out.push(act("New Query Console", () => newConsole(activeDs.id, active?.ns), dsLabel(activeDs)));
+    if (activeDs && activeDs.engine !== "kafka") out.push(act("New Query Console", () => newConsole(activeDs.id, active?.ns), dsLabel(activeDs)));
     out.push(
       act("Data Sources", () => openDialog({ kind: "datasources" })),
       act("Settings", () => openDialog({ kind: "settings" })),

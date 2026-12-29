@@ -4,7 +4,7 @@ import { twMerge } from "tailwind-merge";
 
 export const cn = (...v: ClassValue[]) => twMerge(clsx(v));
 
-export type Engine = "mysql" | "postgres" | "sqlite" | "sqlserver" | "oracle" | "elasticsearch" | "mongodb" | "redis";
+export type Engine = "mysql" | "postgres" | "sqlite" | "sqlserver" | "oracle" | "elasticsearch" | "mongodb" | "redis" | "kafka";
 export type Color = "red" | "orange" | "yellow" | "green" | "blue" | "purple";
 
 export interface DataSource {
@@ -33,7 +33,7 @@ export interface Column {
 export type NodeKind =
   | "datasource" | "database" | "schema" | "folder" | "table" | "view" | "matview" | "routine"
   | "trigger" | "event" | "sequence" | "type" | "collection" | "column" | "index" | "key" | "fk" | "check"
-  | "redisdb" | "prefix" | "rediskey" | "more";
+  | "redisdb" | "prefix" | "rediskey" | "more" | "topic" | "group";
 
 export interface TreeNode {
   kind: NodeKind;
@@ -93,10 +93,10 @@ export const readOnly = (e: Engine) => e === "elasticsearch";
 /** Engines whose databases hold schemas (database › schema › objects). */
 export const dbSchemas = (e: Engine) => e === "postgres" || e === "sqlserver";
 
-export const engineLabel: Record<Engine, string> = { mysql: "MySQL", postgres: "PostgreSQL", sqlite: "SQLite", sqlserver: "SQL Server", oracle: "Oracle", elasticsearch: "Elasticsearch", mongodb: "MongoDB", redis: "Redis" };
+export const engineLabel: Record<Engine, string> = { mysql: "MySQL", postgres: "PostgreSQL", sqlite: "SQLite", sqlserver: "SQL Server", oracle: "Oracle", elasticsearch: "Elasticsearch", mongodb: "MongoDB", redis: "Redis", kafka: "Kafka" };
 
-/** Namespace depth used by deep links: MySQL {db} · PG / SQL Server {db}/{schema} · SQLite / Oracle {schema} · Elasticsearch {cluster} · Mongo {db} · Redis {dbIndex}. */
-export const nsDepth: Record<Engine, number> = { mysql: 1, postgres: 2, sqlite: 1, sqlserver: 2, oracle: 1, elasticsearch: 1, mongodb: 1, redis: 1 };
+/** Namespace depth used by deep links: MySQL {db} · PG / SQL Server {db}/{schema} · SQLite / Oracle {schema} · Elasticsearch {cluster} · Mongo {db} · Redis {dbIndex} · Kafka none. */
+export const nsDepth: Record<Engine, number> = { mysql: 1, postgres: 2, sqlite: 1, sqlserver: 2, oracle: 1, elasticsearch: 1, mongodb: 1, redis: 1, kafka: 0 };
 
 export const colorTint: Record<Color, string> = {
   red: "rgba(232, 72, 85, 0.13)",

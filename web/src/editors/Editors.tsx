@@ -1,10 +1,11 @@
-import { FileCode, Network, SquareTerminal, Table2, X } from "lucide-react";
+import { FileCode, Network, Send, SquareTerminal, Table2, X } from "lucide-react";
 import { ConsoleEditor } from "./Console";
 import { DataEditor } from "./DataEditor";
 import { DdlView } from "./DdlView";
 import { DiagramView } from "./Diagram";
 import { copyText } from "../components/Grid";
 import { cn, colorSolid, dsLabel, tintStyle } from "../lib";
+import { KafkaConsumer, KafkaGroup, KafkaProducer } from "./Kafka";
 import { RedisKeyEditor } from "./RedisKeyEditor";
 import type { Tab } from "../store";
 import { closeTab, closeTabs, newConsole, tabTitle, tabUrl, useStore } from "../store";
@@ -20,14 +21,14 @@ export function EditorArea() {
       <div className="flex h-9 shrink-0 items-end overflow-x-auto border-b border-line bg-panel">
         {tabs.map((t) => {
           const d = datasources.find((x) => x.id === t.ds);
-          const Icon = t.kind === "console" ? SquareTerminal : t.kind === "data" ? Table2 : t.kind === "diagram" ? Network : FileCode;
+          const Icon = t.kind === "console" ? SquareTerminal : t.kind === "data" ? Table2 : t.kind === "diagram" ? Network : t.kind === "producer" ? Send : FileCode;
           const active = t.id === activeId;
           return (
             <CM.Root key={t.id}>
               <CM.Trigger asChild>
                 <div
                   onMouseDown={(e) => (e.button === 1 ? closeTab(t.id) : e.button === 0 && useStore.setState({ activeId: t.id }))}
-                  title={`${d ? dsLabel(d) : "?"} · ${t.ns.join(".")}${"object" in t ? " · " + t.object : ""}`}
+                  title={[d ? dsLabel(d) : "?", t.ns.join("."), "object" in t ? t.object : ""].filter(Boolean).join(" · ")}
                   style={tintStyle(d)}
                   className={cn("group relative flex h-9 shrink-0 cursor-default items-center gap-1.5 border-r border-line px-3", active ? "bg-editor" : "hover:bg-hover")}
                 >
@@ -68,12 +69,14 @@ function TabBody({ tab }: { tab: Tab }) {
   if (tab.kind === "console") return <ConsoleEditor tab={tab} d={d} />;
   if (tab.kind === "ddl") return <DdlView tab={tab} d={d} />;
   if (tab.kind === "diagram") return <DiagramView tab={tab} d={d} />;
+  if (tab.kind === "producer") return <KafkaProducer tab={tab} d={d} />;
+  if (d.engine === "kafka") return tab.objectKind === "group" ? <KafkaGroup tab={tab} d={d} /> : <KafkaConsumer tab={tab} d={d} />;
   if (d.engine === "redis") return <RedisKeyEditor tab={tab} d={d} />;
   return <DataEditor tab={tab} d={d} />;
 }
 
 function EmptyState() {
-  const datasources = useStore((s) => s.datasources);
+  const first = useStore((s) => s.datasources.find((d) => d.engine !== "kafka"));
   return (
     <div className="flex h-full flex-col items-center justify-center gap-3 bg-editor text-muted">
       <div className="text-[15px] font-medium text-fg">No open editors</div>
@@ -81,7 +84,7 @@ function EmptyState() {
         <div>Search Everywhere <span className="font-mono">Double ⇧</span></div>
         <div>Open an object with a double-click in Database Explorer</div>
       </div>
-      {datasources[0] && <Button className="mt-2" onClick={() => newConsole(datasources[0].id)}><SquareTerminal className="size-4" />New Query Console</Button>}
+      {first && <Button className="mt-2" onClick={() => newConsole(first.id)}><SquareTerminal className="size-4" />New Query Console</Button>}
     </div>
   );
 }

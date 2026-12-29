@@ -35,8 +35,13 @@ export interface DiagramTab extends TabBase {
   kind: "diagram";
   focus?: string;
 }
-export type Tab = ConsoleTab | DataTab | DdlTab | DiagramTab;
-type NewTab = (Omit<ConsoleTab, "id" | "title" | "text" | "tx"> & Partial<ConsoleTab>) | (Omit<DataTab, "id" | "filter" | "order" | "page"> & Partial<DataTab>) | Omit<DdlTab, "id"> | Omit<DiagramTab, "id">;
+/** Kafka Producer; object is the topic. */
+export interface ProducerTab extends TabBase {
+  kind: "producer";
+  object: string;
+}
+export type Tab = ConsoleTab | DataTab | DdlTab | DiagramTab | ProducerTab;
+type NewTab = (Omit<ConsoleTab, "id" | "title" | "text" | "tx"> & Partial<ConsoleTab>) | (Omit<DataTab, "id" | "filter" | "order" | "page"> & Partial<DataTab>) | Omit<DdlTab, "id"> | Omit<DiagramTab, "id"> | Omit<ProducerTab, "id">;
 
 export interface Settings {
   pageSize: number;
@@ -84,7 +89,8 @@ export type Dialog =
   | ExportDialog
   | { kind: "import"; ds: string; ns: string[]; table?: string }
   | { kind: "copyTable"; ds: string; ns: string[]; objects: string[] }
-  | { kind: "runScript"; ds: string; ns: string[] };
+  | { kind: "runScript"; ds: string; ns: string[] }
+  | { kind: "kafkaTopic"; ds: string };
 
 export interface HistoryItem {
   ds: string;
@@ -229,6 +235,8 @@ export function confirmAsk(message: string, ok = "OK"): Promise<boolean> {
 export function tabTitle(t: Tab): string {
   if (t.kind === "console") return t.title;
   if (t.kind === "diagram") return `Diagram · ${t.ns.join(".")}`;
+  if (t.kind === "producer") return `${t.object} Producer`.trim();
+  if (t.kind === "data" && t.objectKind === "topic") return `${t.object} Consumer`;
   return t.object;
 }
 
@@ -340,7 +348,7 @@ export function closeTabs(keep: (t: Tab) => boolean) {
   set({ tabs, activeId: tabs.some((t) => t.id === s.activeId) ? s.activeId : tabs[0]?.id });
 }
 
-export function updateTab(id: string, patch: Partial<ConsoleTab> | Partial<DataTab> | Partial<DdlTab> | Partial<DiagramTab>) {
+export function updateTab(id: string, patch: Partial<ConsoleTab> | Partial<DataTab> | Partial<DdlTab> | Partial<DiagramTab> | Partial<ProducerTab>) {
   set((s) => ({ tabs: s.tabs.map((t) => (t.id === id ? ({ ...t, ...patch } as Tab) : t)) }));
 }
 
@@ -357,7 +365,7 @@ export function defaultNS(d: DataSource): string[] {
 
 export function newConsole(ds: string, ns?: string[], text?: string) {
   const d = dsById(ds);
-  if (!d) return;
+  if (!d || d.engine === "kafka") return;
   return openTab({ kind: "console", ds, ns: ns && ns.length ? ns : defaultNS(d), ...(text !== undefined ? { text } : {}) });
 }
 
@@ -380,7 +388,7 @@ export function insertIntoConsole(ds: string | undefined, text: string, ns?: str
 // ---------- Deep links: {base}/{tab}/{name@id}/{namespace…}/{object}?{state} ----------
 
 /** Object kinds restorable from a link; anything else falls back to the engine default. */
-const OBJECT_KINDS: string[] = ["table", "view", "matview", "routine", "trigger", "event", "sequence", "type", "collection", "rediskey"];
+const OBJECT_KINDS: string[] = ["table", "view", "matview", "routine", "trigger", "event", "sequence", "type", "collection", "rediskey", "topic", "group"];
 
 export const basePath = new URL(document.baseURI).pathname.replace(/\/$/, "");
 
@@ -388,7 +396,7 @@ export function tabUrl(t: Tab): string {
   const d = dsById(t.ds);
   if (!d) return basePath + "/";
   const enc = encodeURIComponent;
-  let p = `${basePath}/${t.kind}/${enc(d.name)}@${d.id}/${t.ns.map(enc).join("/")}`;
+  let p = [`${basePath}/${t.kind}/${enc(d.name)}@${d.id}`, ...t.ns.map(enc)].join("/");
   const q = new URLSearchParams();
   if (t.kind === "data" || t.kind === "ddl") {
     p += `/${enc(t.object)}`;
@@ -429,7 +437,7 @@ function openFromUrl() {
   const object = tail.slice(depth).join("/");
   if (!object) return;
   const okind = q.get("okind");
-  const objectKind: NodeKind = OBJECT_KINDS.includes(okind ?? "") ? (okind as NodeKind) : d.engine === "redis" ? "rediskey" : d.engine === "mongodb" ? "collection" : "table";
+  const objectKind: NodeKind = OBJECT_KINDS.includes(okind ?? "") ? (okind as NodeKind) : d.engine === "redis" ? "rediskey" : d.engine === "mongodb" ? "collection" : d.engine === "kafka" ? "topic" : "table";
   if (kind === "ddl") openTab({ kind: "ddl", ds: d.id, ns, object, objectKind });
   else {
     openTab({

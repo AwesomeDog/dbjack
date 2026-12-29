@@ -1,6 +1,6 @@
 import {
   Braces, ChevronDown, ChevronRight, CircleCheck, Clock, Columns3, Database, Eye, Folder, Hash, KeyRound, Layers, ListTree,
-  LoaderCircle, Minus, Plus, RefreshCw, Settings2, SlidersHorizontal, SquareFunction, Table2, Zap,
+  LoaderCircle, Minus, Plus, Radio, RefreshCw, Settings2, SlidersHorizontal, SquareFunction, Table2, Users, Zap,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { copyText } from "./components/Grid";
@@ -11,6 +11,7 @@ import {
   defaultNS, insertIntoConsole, invalidateTree, loadChildren, newConsole, nodeKey, openDialog, openTab, scanRedis, setStatus, useStore,
 } from "./store";
 import { insertTemplate } from "./editors/Console";
+import { KafkaMenu } from "./editors/Kafka";
 import { CM, DM, IconButton, Input } from "./components/ui";
 
 const ENGINE_BADGE: Record<Engine, [string, string]> = {
@@ -22,6 +23,7 @@ const ENGINE_BADGE: Record<Engine, [string, string]> = {
   elasticsearch: ["Es", "#00a9a5"],
   mongodb: ["Mg", "#13aa52"],
   redis: ["Rd", "#d82c20"],
+  kafka: ["Kf", "#6b6b6b"],
 };
 
 export function EngineBadge({ engine, className }: { engine: Engine; className?: string }) {
@@ -54,10 +56,12 @@ function NodeIcon({ n, engine }: { n: TreeNode; engine: Engine }) {
     case "check": return <CircleCheck className={cn(cls, "text-muted")} />;
     case "rediskey": return <span className="inline-flex size-4 shrink-0 items-center justify-center rounded-[3px] bg-[#d82c20]/80 text-[9px] font-bold text-white">{REDIS_BADGE[n.detail ?? ""] ?? "?"}</span>;
     case "more": return <RefreshCw className={cn(cls, "text-accent")} />;
+    case "topic": return <Radio className={cn(cls, "text-[#548af7]")} />;
+    case "group": return <Users className={cn(cls, "text-muted")} />;
   }
 }
 
-const DATA_KINDS: NodeKind[] = ["table", "view", "matview", "collection", "rediskey"];
+const DATA_KINDS: NodeKind[] = ["table", "view", "matview", "collection", "rediskey", "topic", "group"];
 const DDL_KINDS: NodeKind[] = ["table", "view", "matview", "routine", "trigger", "event", "sequence", "type"];
 
 interface Row {
@@ -219,7 +223,7 @@ export function Explorer() {
           <DM.Trigger asChild><IconButton title="New"><Plus /></IconButton></DM.Trigger>
           <DM.Content>
             <DM.Label>New Query Console</DM.Label>
-            {datasources.map((d) => <DM.Item key={d.id} onSelect={() => newConsole(d.id)}><EngineBadge engine={d.engine} />{dsLabel(d)}</DM.Item>)}
+            {datasources.filter((d) => d.engine !== "kafka").map((d) => <DM.Item key={d.id} onSelect={() => newConsole(d.id)}><EngineBadge engine={d.engine} />{dsLabel(d)}</DM.Item>)}
           </DM.Content>
         </DM.Root>
         <IconButton title="Refresh all" onClick={() => refresh()}><RefreshCw /></IconButton>
@@ -337,6 +341,7 @@ async function sqlScript(d: DataSource, n: TreeNode, kind: "select" | "insert" |
 function NodeMenu({ row, selected, rows, onRefresh }: { row: Row; selected: string[]; rows: Row[]; onRefresh: () => void }) {
   const { n, d } = row;
   const e = d.engine;
+  if (e === "kafka") return <KafkaMenu n={n} d={d} onRefresh={onRefresh} />;
   const ro = readOnly(e);
   const sql = isSql(e);
   const multi = rows.filter((r) => selected.includes(r.id) && r.d.id === d.id && r.n.ns.join("/") === n.ns.join("/") && ["table", "collection", "prefix", "rediskey"].includes(r.n.kind)).map((r) => (r.n.kind === "prefix" ? r.n.object + "*" : r.n.object!));

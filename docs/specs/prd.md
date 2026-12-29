@@ -2,7 +2,7 @@
 
 ## 1. Positioning and Principles
 
-- **What**: a single-binary web database console that connects directly to MySQL / MariaDB, PostgreSQL, SQLite, SQL Server, Oracle, Elasticsearch, MongoDB, and Redis.
+- **What**: a single-binary web database console that connects directly to MySQL / MariaDB, PostgreSQL, SQLite, SQL Server, Oracle, Elasticsearch, MongoDB, Redis, and Kafka.
 - **Who**:
   - Developers: view and edit data, run queries, change schemas, move data, usually against local / test / staging databases;
   - QA: create, verify, and clean up test data; export it for review;
@@ -149,6 +149,7 @@ Navigation is limited to Speed Search in Database Explorer and Search Everywhere
 - **Oracle**: a schema is a user (Oracle-maintained schemas hidden); PL/SQL blocks and `CREATE PROCEDURE / FUNCTION / PACKAGE / TRIGGER / TYPE` end with `/`; sessions use ISO `NLS_DATE_FORMAT` / `NLS_TIMESTAMP_FORMAT`.
 - **Elasticsearch**: the URI is the cluster's HTTP(S) endpoint as copied from the console (e.g. Elastic Cloud "Copy endpoint"; Cloud ID unsupported) plus credentials — `https://elastic:pass@host` or `https://host?api_key=<encoded key>`; TLS via `tlsCAFile` / `tlsInsecure`. Read-only through ES SQL (no Data Editor editing, Modify, Import, Copy Table, or Run Script); data paging reads past the skipped rows since ES SQL has no OFFSET.
 - **Redis**: Query Console follows redis-cli quoting rules, one result per command. Key browsing builds a tree from SCAN + pattern + delimiter (default `:`, changeable in the Database Explorer toolbar, stored locally in the browser); node counts reflect scan progress — "Continue Scanning" rather than one full scan; type / TTL / size are fetched in pipelined batches. ACL usernames supported (`redis://user:pass@host`); modules such as RedisJSON / RediSearch unsupported.
+- **Kafka**: `kafka://[user:pass@]host:port[,host:port…]`, SASL via `?sasl=plain|scram-sha-256|scram-sha-512` (PLAIN when credentials are given), TLS via `tls=true` / `tlsCAFile` / `tlsInsecure`. Follows DataGrip's Kafka plugin: Database Explorer lists topics and consumer groups; a topic opens a Consumer (Key / Value types, Start from, Limit, Filter, Partitions; records stream into the grid until the limit or Stop), Create Producer opens a Producer tab (Key / Value, Headers, Partition, Compression, Idempotence, Acks), a consumer group shows committed offsets and lag; New Topic / Clear Topic / Delete Topic / Delete Consumer Group from the context menu; Go to DDL shows partitions and configuration. No Query Console or Schema Registry.
 
 ### 4.9 Terminal
 
@@ -174,7 +175,7 @@ YAML; every key is optional.
 | `listen` | `127.0.0.1:1618` | `host:port`; any address allowed |
 | `base_path` | `/` | Starts with `/`; trailing `/` stripped |
 | `datasources[].name` | Empty | May be empty or duplicated; if non-empty, `[A-Za-z0-9_-]{1,64}`; display only |
-| `datasources[].uri` | Required | Native URI, scheme ∈ `mysql` · `postgres` / `postgresql` · `file` · `sqlserver` · `oracle` · `http` / `https` (Elasticsearch) · `mongodb` / `mongodb+srv` · `redis` / `rediss`; `file:` relative to the working directory; credentials may be in the URI |
+| `datasources[].uri` | Required | Native URI, scheme ∈ `mysql` · `postgres` / `postgresql` · `file` · `sqlserver` · `oracle` · `http` / `https` (Elasticsearch) · `mongodb` / `mongodb+srv` · `redis` / `rediss` · `kafka`; `file:` relative to the working directory; credentials may be in the URI |
 | `datasources[].color` | None | `red` `orange` `yellow` `green` `blue` `purple` |
 
 - **Short id**: the first 8 hex digits of the SHA-256 of the full `uri`; never written to config. Credentials only feed the hash and never appear in URLs. Deep links and the workspace locate data sources by id; when the `uri` changes, so does the id, and old links and workspaces are not migrated.
@@ -263,7 +264,7 @@ The URL is the state: `{base}/{tab}/{datasource}/{namespace…}/{object}?{state}
 - `base`: the `base_path`
 - `tab`: `data` | `ddl` | `console` (console paths stop at the namespace)
 - `datasource`: `name@id`; the server locates by `id` only; `name` is just a hint and can be anything; generated links use the current display name
-- `namespace`: MySQL `{db}` · PG / SQL Server `{db}/{schema}` · SQLite / Oracle `{schema}` · Elasticsearch `{cluster}` · Mongo `{db}` · Redis `{dbIndex}`
+- `namespace`: MySQL `{db}` · PG / SQL Server `{db}/{schema}` · SQLite / Oracle `{schema}` · Elasticsearch `{cluster}` · Mongo `{db}` · Redis `{dbIndex}` · Kafka none
 - `state`: data uses `okind` (object kind) `filter` `order` `page` `size` `projection`; `ddl` uses `okind`; console `q` is accepted on hand-written links only (prefilled, never auto-executed) and is never generated into a link. Parameter names are shared across all engines; values are the raw text of the engine's corresponding input field
 
 | Scenario | URL (illustrative ids, not URL-encoded) |
@@ -279,7 +280,7 @@ The URL is the state: `{base}/{tab}/{datasource}/{namespace…}/{object}?{state}
 - **Security**: credentials stay on the Go side and are never sent to the browser; cell content is never rendered as HTML.
 - **Runtime**: single-process HTTP server; modern browsers, JS required.
 - **Storage**: data sources in configuration (§5); Settings, Query History, custom Live Templates, and the workspace stored locally in the browser; the server holds only in-process session and execution state, cleared on restart.
-- **Engine versions**: MySQL 5.7+ / MariaDB 10.3+; PostgreSQL 12+; SQLite bundled with the driver; SQL Server 2012+; Oracle 12.2+; Elasticsearch 7.10+ with SQL enabled; MongoDB 4.4+ (driver compatible down to 3.6); Redis 5+ (ACL requires 6+).
+- **Engine versions**: MySQL 5.7+ / MariaDB 10.3+; PostgreSQL 12+; SQLite bundled with the driver; SQL Server 2012+; Oracle 12.2+; Elasticsearch 7.10+ with SQL enabled; MongoDB 4.4+ (driver compatible down to 3.6); Redis 5+ (ACL requires 6+); Kafka 2.4+.
 - **Performance**: a 1 GB SQL file imports via streaming with flat memory; 100k-row results scroll smoothly.
 
 ## 7. Out of Scope

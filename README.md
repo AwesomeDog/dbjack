@@ -6,7 +6,7 @@
 [![Runs on Linux, macOS and Windows, amd64 and arm64](https://img.shields.io/badge/Linux%20%7C%20macOS%20%7C%20Windows-amd64%20%7C%20arm64-blue?style=flat-square)](#quick-start)
 [![8 SQL and NoSQL database engines](https://img.shields.io/badge/8%20engines-SQL%20%2B%20NoSQL-7B61FF?style=flat-square)](#supported-databases)
 
-**Every database. One tab.** dbjack is a self-hosted web database console and SQL GUI that connects directly to **MySQL / MariaDB, PostgreSQL, SQLite, SQL Server, Oracle, Elasticsearch, MongoDB, and Redis**. It ships as one pure-Go binary with the React frontend embedded: no Java, no cgo, no PHP, no account system, no external dump tools.
+**Every database. One tab.** dbjack is a self-hosted web database console and SQL GUI that connects directly to **MySQL / MariaDB, PostgreSQL, SQLite, SQL Server, Oracle, Elasticsearch, MongoDB, Redis, and Kafka**. It ships as one pure-Go binary with the React frontend embedded: no Java, no cgo, no PHP, no account system, no external dump tools.
 
 Run it on your laptop, put it behind a reverse proxy as a shared **database admin panel**, or mount it as an `http.Handler` at `/admin/db` inside your Go app. If you are looking for a lightweight **alternative to DataGrip, phpMyAdmin or a hand-written CRUD back office**, this is the shape of it: a familiar Query Console and Data Editor in the browser, with eight engines side by side in one Database Explorer.
 
@@ -32,7 +32,7 @@ Run it on your laptop, put it behind a reverse proxy as a shared **database admi
 | | |
 |---|---|
 | **What it is** | A browser-based database client: Database Explorer, Query Console, Data Editor, DDL viewer, result grid, import / export |
-| **Engines** | 8: MySQL / MariaDB, PostgreSQL, SQLite, SQL Server, Oracle, Elasticsearch, MongoDB, Redis |
+| **Engines** | 9: MySQL / MariaDB, PostgreSQL, SQLite, SQL Server, Oracle, Elasticsearch, MongoDB, Redis, Kafka |
 | **Distribution** | One static binary (Linux / macOS / Windows × amd64 / arm64) via Homebrew, winget, npm or [Releases](https://github.com/AwesomeDog/dbjack/releases); Docker image `ghcr.io/awesomedog/dbjack`; or Go library `github.com/AwesomeDog/dbjack` (built from a clone) |
 | **Setup** | Zero config to start: pass native connection URIs as arguments. Three configuration keys total: `listen`, `base_path`, `datasources` |
 | **Performance** | Cold start under 1 s; 100k-row results scroll smoothly; 1 GB SQL scripts import by streaming with flat memory |
@@ -53,6 +53,7 @@ All data sources are native URIs. The same binary handles every engine; capabili
 | Elasticsearch | `http://` · `https://` | ES SQL (read-only) | Indices as tables, aliases as views, mapping as DDL (7.10+ with SQL enabled) |
 | MongoDB | `mongodb://` · `mongodb+srv://` | mongo shell subset, `db.runCommand({})` | Tree / Table / Text views, Extended JSON editing (4.4+) |
 | Redis | `redis://` · `rediss://` | redis-cli commands, one per line | SCAN-based prefix tree, type-aware editors, cluster aware (5+, ACL 6+) |
+| Kafka | `kafka://` | — (Producer / Consumer, as in DataGrip) | Topics and consumer groups, streaming Consumer, offsets and lag (2.4+) |
 
 **Protocol-compatible services** use the same URI scheme and are treated as that engine — no special detection or adaptation, but a convenient way to get a web GUI for a hosted or distributed database. Engine-specific capabilities may differ:
 
@@ -241,9 +242,9 @@ docker compose down
 v=v1.2.3 && git tag -a "$v" -m "Release $v" && git push origin "$v"
 ```
 
-`compose.yaml` starts MySQL, PostgreSQL, SQLite, MongoDB, Redis, SQL Server, Oracle and Elasticsearch with seeded sample data; `testdata/dbjack.yaml` points dbjack at all of them.
+`compose.yaml` starts MySQL, PostgreSQL, SQLite, MongoDB, Redis, SQL Server, Oracle, Elasticsearch and Kafka with seeded sample data; `testdata/dbjack.yaml` points dbjack at all of them.
 
-One-command showcase (all eight engines, dbjack included): `docker compose --profile showcase up -d` → <http://127.0.0.1:1618> → `docker compose down -v`.
+One-command showcase (all nine engines, dbjack included): `docker compose --profile showcase up -d` → <http://127.0.0.1:1618> → `docker compose down -v`.
 
 ## Documentation
 

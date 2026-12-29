@@ -100,10 +100,39 @@ services:
     volumes: ["./testdata/elasticsearch.ndjson:/seed.ndjson:ro"]
     entrypoint: ["curl", "-sf", "-u", "elastic:dbjack", "-o", "/dev/null", "-XPOST", "elasticsearch:9200/_bulk?refresh=true", "-H", "Content-Type: application/x-ndjson", "--data-binary", "@/seed.ndjson"]
 
+  kafka:
+    image: apache/kafka:3.9.1
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: INTERNAL://:9092,EXTERNAL://:19092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: INTERNAL://kafka:9092,EXTERNAL://127.0.0.1:19092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+    ports: ["19092:19092"]
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "localhost:9092", "--list"]
+      interval: 2s
+      retries: 60
+
+  # Topic "orders" (3 partitions) with keyed JSON records; consumer group "billing" has read 3 of them.
+  kafka-seed:
+    image: apache/kafka:3.9.1
+    depends_on:
+      kafka: { condition: service_healthy }
+    volumes: ["./testdata/kafka.txt:/seed.txt:ro"]
+    entrypoint: ["sh", "-c", "cd /opt/kafka/bin && ./kafka-topics.sh --bootstrap-server kafka:9092 --create --if-not-exists --topic orders --partitions 3 && ./kafka-console-producer.sh --bootstrap-server kafka:9092 --topic orders --property parse.key=true --property 'key.separator=|' < /seed.txt && ./kafka-console-consumer.sh --bootstrap-server kafka:9092 --topic orders --group billing --from-beginning --max-messages 3"]
+
   dbjack:
     profiles: ["showcase"]
     image: ghcr.io/awesomedog/dbjack:latest
-    depends_on: [mysql, postgres, mongo, redis, sqlserver, oracle, elasticsearch]
+    depends_on: [mysql, postgres, mongo, redis, sqlserver, oracle, elasticsearch, kafka]
     volumes: ["./testdata:/data/testdata"]
     environment:
       DBJACK_LISTEN: 0.0.0.0:1618
@@ -116,5 +145,6 @@ services:
       DBJACK_DATASOURCE_MSSQL: "sqlserver://sa:Dbjack_123@sqlserver:1433?database=shop&TrustServerCertificate=true"
       DBJACK_DATASOURCE_ORA: "oracle://app:dbjack@oracle:1521/FREEPDB1"
       DBJACK_DATASOURCE_SEARCH: "http://elastic:dbjack@elasticsearch:9200"
+      DBJACK_DATASOURCE_STREAM: "kafka://kafka:9092"
     ports:
       - "1618:1618"

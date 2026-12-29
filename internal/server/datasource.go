@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"github.com/redis/go-redis/v9"
+	"github.com/twmb/franz-go/pkg/kgo"
 	"go.mongodb.org/mongo-driver/v2/mongo"
 )
 
@@ -51,6 +52,8 @@ type dataSource struct {
 
 	es        *http.Client // Elasticsearch
 	esCluster string
+
+	kafka *kgo.Client // Kafka metadata / admin
 }
 
 var (
@@ -60,6 +63,7 @@ var (
 		"mysql": "mysql", "postgres": "postgres", "postgresql": "postgres", "file": "sqlite",
 		"mongodb": "mongodb", "mongodb+srv": "mongodb", "redis": "redis", "rediss": "redis",
 		"sqlserver": "sqlserver", "oracle": "oracle", "http": "elasticsearch", "https": "elasticsearch",
+		"kafka": "kafka",
 	}
 )
 
@@ -127,7 +131,7 @@ func Resolve(in []Source) ([]*dataSource, error) {
 		}
 		engine, ok := engines[u.Scheme]
 		if !ok {
-			return nil, fmt.Errorf("%s: unsupported uri scheme %q (want mysql, postgres, postgresql, file, mongodb, mongodb+srv, redis, rediss, sqlserver, oracle, http, https)", s.Origin, u.Scheme)
+			return nil, fmt.Errorf("%s: unsupported uri scheme %q (want mysql, postgres, postgresql, file, mongodb, mongodb+srv, redis, rediss, sqlserver, oracle, http, https, kafka)", s.Origin, u.Scheme)
 		}
 		sum := sha256.Sum256([]byte(s.URI))
 		id := hex.EncodeToString(sum[:])[:8]
@@ -214,6 +218,8 @@ func (d *dataSource) ping(ctx context.Context) (string, error) {
 			return "Redis " + v + " (cluster)", nil
 		}
 		return "Redis " + v + " (" + infoField(info, "redis_mode") + ")", nil
+	case "kafka":
+		return d.kafkaPing(ctx)
 	default:
 		db, err := d.pool(ctx, "")
 		if err != nil {

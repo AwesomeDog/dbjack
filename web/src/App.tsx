@@ -102,7 +102,7 @@ function StatusBar() {
         <span className="flex items-center gap-1.5">
           {d.color && <span className="size-2 rounded-full" style={{ background: colorSolid[d.color] }} />}
           <EngineBadge engine={d.engine} className="scale-90" />
-          {dsLabel(d)} · {tab.ns.join(".")}
+          {dsLabel(d)}{tab.ns.length > 0 && ` · ${tab.ns.join(".")}`}
           {tab.kind === "console" && isSql(d.engine) && !readOnly(d.engine) && <span>· Tx: {tab.tx === "auto" ? "Auto" : "Manual"}</span>}
         </span>
       )}

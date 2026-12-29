@@ -20,7 +20,7 @@ export function DdlView({ tab, d }: { tab: DdlTab; d: DataSource }) {
     api<{ ddl: string }>("meta/ddl", { ds: d.id, ns: tab.ns, kind: tab.objectKind, object: tab.object }).then((r) => setText(r.ddl), (e) => setError(e.message));
   };
   useEffect(load, [tab.object, tab.ns.join("/"), tab.objectKind, version]); // eslint-disable-line react-hooks/exhaustive-deps
-  const source = { mysql: "SHOW CREATE", postgres: "rebuilt from system catalogs", sqlite: "sqlite_schema.sql", sqlserver: "rebuilt from system catalogs", oracle: "DBMS_METADATA", elasticsearch: "index mapping", mongodb: "—", redis: "—" }[d.engine];
+  const source = { mysql: "SHOW CREATE", postgres: "rebuilt from system catalogs", sqlite: "sqlite_schema.sql", sqlserver: "rebuilt from system catalogs", oracle: "DBMS_METADATA", elasticsearch: "index mapping", mongodb: "—", redis: "—", kafka: "topic configuration" }[d.engine];
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-9 shrink-0 items-center gap-1 border-b border-line bg-panel px-2">
@@ -29,7 +29,7 @@ export function DdlView({ tab, d }: { tab: DdlTab; d: DataSource }) {
         <div className="flex-1" />
         <IconButton title="Refresh" onClick={load}><RefreshCw /></IconButton>
         <Button variant="ghost" disabled={!text} onClick={() => copyText(text ?? "", "DDL")}><Copy className="size-4" />Copy</Button>
-        <Button variant="ghost" disabled={!text} onClick={() => newConsole(d.id, tab.ns, text ?? "")}><SquareTerminal className="size-4" />Open in Console</Button>
+        {d.engine !== "kafka" && <Button variant="ghost" disabled={!text} onClick={() => newConsole(d.id, tab.ns, text ?? "")}><SquareTerminal className="size-4" />Open in Console</Button>}
       </div>
       <div className="relative min-h-0 flex-1" style={tintStyle(d)}>
         {error ? <div className="p-4 text-danger">{error}</div> : text === null ? <div className="p-4 text-muted">Loading…</div> : (

@@ -97,6 +97,8 @@ func (s *server) handleChildren(w http.ResponseWriter, r *http.Request) {
 		nodes, err = d.mongoChildren(r.Context(), req)
 	case "redis":
 		nodes, err = d.redisChildren(r.Context(), req)
+	case "kafka":
+		nodes, err = d.kafkaChildren(r.Context(), req)
 	default:
 		nodes, err = d.sqlChildren(r.Context(), req)
 	}
@@ -441,6 +443,8 @@ func (s *server) handleNames(w http.ResponseWriter, r *http.Request) {
 		out, err = d.mongoNames(r.Context())
 	case "redis":
 		out = []objName{}
+	case "kafka":
+		out, err = d.kafkaNames(r.Context())
 	default:
 		out, err = d.sqlNames(r.Context())
 	}

@@ -55,6 +55,9 @@ func mysqlShowCreate(ctx context.Context, p *sql.DB, kind, db, name string) (str
 
 // ddl returns the definition of one object. schemaOverride rewrites the schema (Copy Table to; PostgreSQL, SQL Server, Oracle).
 func (d *dataSource) ddl(ctx context.Context, ns []string, kind, name string, schemaOverride *string) (string, error) {
+	if d.Engine == "kafka" {
+		return d.kafkaDDL(ctx, name)
+	}
 	p, err := d.pool(ctx, dbKey(d.Engine, ns))
 	if err != nil {
 		return "", err

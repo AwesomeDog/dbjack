@@ -1,0 +1,8 @@
+1001|{"orderId":1001,"userId":42,"total":59.9,"status":"paid"}
+1002|{"orderId":1002,"userId":7,"total":12.5,"status":"pending"}
+1003|{"orderId":1003,"userId":42,"total":230,"status":"shipped"}
+1004|{"orderId":1004,"userId":19,"total":8.99,"status":"paid"}
+1005|{"orderId":1005,"userId":7,"total":99,"status":"cancelled"}
+1006|{"orderId":1006,"userId":3,"total":45.25,"status":"paid"}
+1007|{"orderId":1007,"userId":42,"total":17,"status":"refunded"}
+1008|{"orderId":1008,"userId":11,"total":310.4,"status":"shipped"}
