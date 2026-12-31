@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Privacy Policy — dbjack</title>
+<meta name="description" content="How dbjack handles database data and credentials, browser-side persistence, shared deployments, retention, security, and user and operator controls.">
+<link rel="canonical" href="https://awesomedog.github.io/dbjack/privacy/">
+<style>
+  :root {
+    --bg: #000;
+    --bg-2: #0b0b0d;
+    --line: rgba(255,255,255,.10);
+    --text: #f5f5f7;
+    --text-2: #a1a1a6;
+    --text-3: #6e6e73;
+    --link: #2997ff;
+    --font: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Inter, "Segoe UI", system-ui, sans-serif;
+    --mono: "SF Mono", ui-monospace, "JetBrains Mono", Menlo, Consolas, monospace;
+    --wrap: 780px;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--font); font-size: 17px; line-height: 1.6; letter-spacing: -.01em; -webkit-font-smoothing: antialiased; }
+  a { color: var(--link); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code { font-family: var(--mono); font-size: .9em; }
+  .wrap { width: min(var(--wrap), calc(100% - 44px)); margin: 0 auto; }
+  .nav { height: 48px; border-bottom: 1px solid var(--line); }
+  .nav .wrap { height: 100%; display: flex; align-items: center; justify-content: space-between; }
+  .logo { color: var(--text); font-weight: 600; font-size: 21px; letter-spacing: -.02em; }
+  .logo b { color: #4c8dff; font-weight: 700; }
+  .nav a.more { color: var(--text-2); font-size: 13px; }
+  main { padding: 64px 0 100px; }
+  h1 { font-size: clamp(36px, 5vw, 52px); line-height: 1.08; letter-spacing: -.035em; margin: 0 0 12px; }
+  h2 { font-size: 24px; letter-spacing: -.02em; margin: 48px 0 12px; }
+  p, li { color: var(--text-2); }
+  p { margin: 0 0 16px; }
+  ul { padding-left: 22px; margin: 0 0 16px; }
+  li { margin-bottom: 8px; }
+  strong { color: var(--text); font-weight: 600; }
+  .meta { color: var(--text-3); font-size: 14px; margin-bottom: 40px; }
+  footer { background: var(--bg-2); color: var(--text-3); font-size: 12px; padding: 22px 0 28px; border-top: 1px solid var(--line); }
+  footer .wrap { display: flex; justify-content: space-between; gap: 20px; flex-wrap: wrap; }
+  footer a { color: var(--text-2); }
+</style>
+</head>
+<body>
+<div class="nav"><div class="wrap"><a class="logo" href="../">db<b>jack</b></a><a class="more" href="https://github.com/AwesomeDog/dbjack">View on GitHub</a></div></div>
+<main class="wrap">
+  <h1>Privacy Policy</h1>
+  <p class="meta">Effective 2026-12-31 · Applies to dbjack 0.1.1 and later · <a href="https://github.com/AwesomeDog/dbjack">AwesomeDog/dbjack</a></p>
+
+  <p>dbjack is a self-hosted, single-binary web database console. It runs on a machine chosen by the person or organization that deploys it (the <strong>operator</strong>) and connects only to the databases that operator configures. There is no dbjack cloud service, no account system, and no telemetry, analytics, advertising, or update check. The publisher (AwesomeDog) receives no data from a running dbjack instance. If a connected database contains personal information, dbjack displays and edits it only because the operator connected that database and a user asked for it; that information stays under the operator's control and is never sent to the publisher or to any other outside service.</p>
+
+  <h2>Information dbjack handles</h2>
+  <ul>
+    <li><strong>Database data and credentials.</strong> Data sources are defined only in a config file, command-line arguments, or environment variables as native connection URIs. URIs stay on the Go (server) side, are never sent to the browser, never appear in deep links, and are masked in logs and in the read-only Data Sources dialog. Deep links identify a data source by a short hash of the URI. dbjack connects to these databases and to nothing else. It creates no helper tables, schemas, or keys in a target database; the only changes are those a user explicitly makes.</li>
+    <li><strong>Query text and results.</strong> Queries, results, staged edits, and imports or exports travel between the browser and the dbjack process over the connection the operator exposes. Exports and "Execute to File" are streamed to the browser's download manager, and uploads are streamed in; dbjack does not keep result files on the server's disk.</li>
+    <li><strong>Browser-side persistence.</strong> Settings (page size, confirmation policy, theme, custom Live Templates), per-data-source Query History, and the workspace (open tabs and unexecuted Query Console text) are stored locally in the browser on the user's own device. They are not uploaded to the server or the publisher. The UI never adds, edits, or deletes data sources.</li>
+    <li><strong>Server-side state.</strong> Each tab has an in-process session with its connection and execution state, held in memory only. A session closes five minutes after the page disconnects. A masked log is written to <code>$XDG_STATE_HOME/dbjack/dbjack.log</code> (default <code>~/.local/state/dbjack/dbjack.log</code>); startup information goes to stderr.</li>
+  </ul>
+
+  <h2>Shared and reverse-proxy deployments</h2>
+  <p>dbjack has no authentication, access gate, or network-exposure restriction of its own and binds to <code>127.0.0.1:1618</code> by default. When others can reach it — a container behind a reverse proxy, a sidecar, or an <code>http.Handler</code> mounted inside a Go app — the operator's proxy or host application is responsible for authentication, TLS, and who is allowed in. What a user can read or change depends solely on the database identity in the connection URI; for read-only access the operator connects with a read-only database user. A Terminal tool window can open a shell on the dbjack host per tab, so the operator must treat access to that window as access to the host. Any authentication records, proxy logs, or TLS settings in a shared deployment belong to the operator's infrastructure, not to dbjack.</p>
+
+  <h2>Retention and deletion</h2>
+  <ul>
+    <li><strong>Browser data.</strong> Settings, Query History, custom Live Templates, and the workspace live in the browser's local storage until the user clears site data for the dbjack origin (or otherwise removes browser storage). Clearing site data removes them; no server-side copy exists.</li>
+    <li><strong>Sessions.</strong> In-memory session and execution state ends when the session closes, at latest five minutes after the page disconnects. Restarting the process ends all sessions.</li>
+    <li><strong>Logs and configuration.</strong> The masked local log file and the config file containing connection URIs remain until the operator deletes them. Files users export or import are ordinary files on the user's or operator's machines and are managed there.</li>
+    <li><strong>Database contents.</strong> Data in a connected database is retained or deleted according to that database's own rules and the operator's policies; dbjack does not keep a separate copy.</li>
+  </ul>
+
+  <h2>Security</h2>
+  <p>Connection URIs never leave the Go side and logs are masked. Data sources are identified in links by the first eight hex digits of the SHA-256 of the URI, so credentials do not appear in URLs or logs. Cell content is never rendered as HTML. TLS for database connections is configured by the operator through URI parameters (<code>sslmode</code>, <code>tls</code>, <code>tlsCAFile</code>, <code>rediss://</code>), and TLS for the web interface is terminated by the reverse proxy or host app. Because dbjack has no login of its own, exposing it without an authentication layer lets anyone who can reach it use the configured database identities; the <a href="https://github.com/AwesomeDog/dbjack#deployment-and-security">deployment and security guidance</a> describes the four supported deployment modes.</p>
+
+  <h2>User and operator controls</h2>
+  <ul>
+    <li><strong>Users</strong> choose which queries to run, which data to view or edit, and which files to export or import; they can clear browser site data at any time to remove locally stored settings, history, templates, and workspace. Confirmation prompts for dangerous statements and pre-execution checks follow Settings.</li>
+    <li><strong>Operators</strong> choose the listen address, base path, and the exact set of data sources and their database identities; they decide whether to place dbjack behind authentication and TLS, and they control the config file and log file on the host. Changing data sources requires a restart, and the UI cannot change them.</li>
+  </ul>
+
+  <h2>Changes and contact</h2>
+  <p>This policy may be updated as dbjack changes; the current version is always published at this URL. Questions about this policy or about data handling in dbjack can be raised at <a href="https://github.com/AwesomeDog/dbjack/issues">github.com/AwesomeDog/dbjack/issues</a>.</p>
+</main>
+<footer><div class="wrap"><span>dbjack — a single-binary web database console.</span><span><a href="https://github.com/AwesomeDog/dbjack">GitHub</a> · <a href="https://github.com/AwesomeDog/dbjack/releases">Releases</a> · <a href="../">Home</a></span></div></footer>
+</body>
+</html>
